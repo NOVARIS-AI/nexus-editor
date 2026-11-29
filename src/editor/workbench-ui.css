@@ -513,3 +513,10 @@
  .nexus-shell .nexus-capcut-effects-browser .nexus-effect-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
  .nexus-shell .nexus-capcut-filters-browser .nexus-filter-carousel{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+
+
+/* Effects is a full creative workspace like Filters: replace timeline, never preview. */
+@media(max-width:760px){
+ body:has(> .nexus-mobile-tool-sheet[data-tool="effects"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone{visibility:hidden!important}
+ body:has(> .nexus-mobile-tool-sheet[data-tool="effects"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-preview-zone{flex:1 1 auto!important;min-height:0!important}
+}
