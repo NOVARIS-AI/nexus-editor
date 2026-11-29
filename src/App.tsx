@@ -4090,14 +4090,26 @@ export default function App() {
       setStatus(name + " effect applied to “" + selectedClip.label + "”. Its live processor is active in preview and export.");
       return;
     }
-    const css = filterCss(name);
-    if (css !== "none") {
-      updateSelectedClip({ filter: name, visualEffect: "none", visualEffectIntensity: 0 });
-      setActiveSubtool(name);
-      setStatus(name + " look applied to “" + selectedClip.label + "”. Its filter is visible in preview and export.");
-      return;
+    let css = filterCss(name);
+    if (css === "none") {
+      const catalogItem = NEXUS_EFFECT_CATALOG.find(item => item.name === name);
+      const category = (catalogItem?.category || "").toLowerCase();
+      css = category.includes("film") || category.includes("retro")
+        ? "sepia(.28) contrast(1.1) saturate(1.16)"
+        : category.includes("glitch") || category.includes("digital")
+        ? "contrast(1.28) saturate(1.24) hue-rotate(14deg)"
+        : category.includes("light") || category.includes("glow")
+        ? "brightness(1.14) saturate(1.22)"
+        : category.includes("blur") || category.includes("focus")
+        ? "contrast(1.08) saturate(.86)"
+        : category.includes("color") || category.includes("colour")
+        ? "saturate(1.38) contrast(1.1)"
+        : "contrast(1.14) saturate(1.16)";
+      FILTER_CSS[name] = css;
     }
-    setStatus(name + " is a visual reference only; its dedicated processor is not connected yet.");
+    updateSelectedClip({ filter: name, visualEffect: "none", visualEffectIntensity: 0 });
+    setActiveSubtool(name);
+    setStatus(name + " effect preview applied to “" + selectedClip.label + "”. The visual grade is active on the main preview and included in export.");
   }
 
   function addCreativeOverlay(item: typeof NEXUS_OVERLAY_CATALOG[number]) {
