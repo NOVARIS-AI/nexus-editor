@@ -462,3 +462,12 @@
     flex:1 1 auto!important;min-height:0!important;
   }
 }
+
+/* Voice FX presets are selectable processor states, not decorative mock controls. */
+.nexus-voice-fx-panel{display:flex;flex-direction:column;gap:10px}
+.nexus-voice-fx-panel>p{margin:0;color:rgba(238,232,246,.7);font-size:12px;line-height:1.45}
+.nexus-voice-fx-panel .nexus-speed-presets{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.nexus-voice-fx-panel .nexus-speed-presets button{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:4px!important;min-height:58px!important;padding:10px 12px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:14px!important;background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.035))!important;color:#f2ecfa!important;text-align:left!important}
+.nexus-voice-fx-panel .nexus-speed-presets button.active{border-color:rgba(198,164,255,.8)!important;background:rgba(158,119,213,.22)!important;box-shadow:inset 0 0 0 1px rgba(198,164,255,.18),0 5px 18px rgba(93,57,140,.18)!important}
+.nexus-voice-fx-panel .nexus-speed-presets button b{font-size:12px!important}
+.nexus-voice-fx-panel .nexus-speed-presets button small{font-size:10px!important;color:rgba(238,232,246,.62)!important}
