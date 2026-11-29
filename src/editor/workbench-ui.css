@@ -471,3 +471,45 @@
 .nexus-voice-fx-panel .nexus-speed-presets button.active{border-color:rgba(198,164,255,.8)!important;background:rgba(158,119,213,.22)!important;box-shadow:inset 0 0 0 1px rgba(198,164,255,.18),0 5px 18px rgba(93,57,140,.18)!important}
 .nexus-voice-fx-panel .nexus-speed-presets button b{font-size:12px!important}
 .nexus-voice-fx-panel .nexus-speed-presets button small{font-size:10px!important;color:rgba(238,232,246,.62)!important}
+
+
+/* CapCut-faithful creative workspaces: direct text editing + dense preset grids. */
+.nexus-shell .nexus-capcut-editor{display:flex!important;flex-direction:column!important;gap:12px!important}
+.nexus-shell .nexus-capcut-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important;gap:7px!important}
+.nexus-shell .nexus-capcut-tabs::-webkit-scrollbar,
+.nexus-shell .nexus-capcut-style-categories::-webkit-scrollbar{display:none!important}
+.nexus-shell .nexus-capcut-keyboard-hint{padding:10px 12px!important;border-radius:12px!important;background:rgba(255,255,255,.055)!important;color:rgba(239,234,247,.72)!important;font-size:11px!important;line-height:1.45!important}
+.nexus-shell .nexus-capcut-fonts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important;width:100%!important}
+.nexus-shell .nexus-capcut-fonts>button{min-width:0!important;min-height:66px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:12px!important;background:linear-gradient(150deg,rgba(255,255,255,.095),rgba(255,255,255,.025))!important;color:#f7f2fb!important}
+.nexus-shell .nexus-capcut-fonts>button>b{font-size:22px!important;line-height:1.1!important;font-weight:650!important}
+.nexus-shell .nexus-capcut-fonts>button>small{font-size:10px!important;color:rgba(239,234,247,.7)!important}
+.nexus-shell .nexus-capcut-fonts>button.active{border-color:#bda0f2!important;background:rgba(157,119,213,.2)!important;box-shadow:inset 0 0 0 1px rgba(189,160,242,.2)!important}
+.nexus-shell .nexus-capcut-effect-grid,
+.nexus-shell .nexus-capcut-animation-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+.nexus-shell .nexus-capcut-effect-grid>button,
+.nexus-shell .nexus-capcut-animation-grid>button{min-width:0!important;min-height:76px!important;display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;gap:7px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:13px!important;background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.025))!important;color:#f5effb!important}
+.nexus-shell .nexus-capcut-effect-grid>button.active,
+.nexus-shell .nexus-capcut-animation-grid>button.active{border-color:#bda0f2!important;background:rgba(157,119,213,.22)!important}
+.nexus-shell .nexus-capcut-effect-grid>button>span{font-size:23px!important}
+.nexus-shell .nexus-capcut-effect-grid>button>small,
+.nexus-shell .nexus-capcut-animation-grid>button>small{font-size:10px!important}
+.nexus-shell .nexus-capcut-text-panel .nexus-capcut-input-row{display:none!important}
+.nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs>button{flex:0 0 auto!important;min-width:max-content!important;padding:9px 12px!important;border-radius:18px!important}
+.nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs>button.active{background:rgba(157,119,213,.24)!important;border-color:rgba(189,160,242,.65)!important}
+.nexus-shell .nexus-text-overlay[contenteditable="true"]{cursor:text!important;user-select:text!important;-webkit-user-select:text!important;touch-action:pan-y!important;outline:1px dashed rgba(189,160,242,.9)!important;outline-offset:5px!important}
+.nexus-shell .nexus-text-overlay[contenteditable="true"]:focus{outline:1px solid #bda0f2!important;outline-offset:5px!important}
+.nexus-shell .nexus-creative-done{flex:0 0 auto!important;min-height:34px!important;padding:7px 13px!important;border:1px solid rgba(255,255,255,.17)!important;border-radius:18px!important;background:rgba(255,255,255,.09)!important;color:#f8f4fc!important;font-size:11px!important;font-weight:650!important}
+.nexus-shell .nexus-capcut-effects-browser .nexus-creative-section-head,
+.nexus-shell .nexus-capcut-filters-browser .nexus-creative-section-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
+.nexus-shell .nexus-capcut-effects-browser .nexus-effect-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+.nexus-shell .nexus-capcut-filters-browser .nexus-filter-carousel{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;overflow:visible!important}
+.nexus-shell .nexus-capcut-effects-browser .nexus-effect-grid>button,
+.nexus-shell .nexus-capcut-filters-browser .nexus-filter-carousel>button{min-width:0!important;width:100%!important;max-width:none!important}
+.nexus-shell .nexus-capcut-effects-browser .nexus-effect-thumb,
+.nexus-shell .nexus-capcut-filters-browser .nexus-effect-thumb{aspect-ratio:1/1!important;border-radius:10px!important;overflow:hidden!important}
+.nexus-shell .nexus-capcut-browser-search-label{display:none!important}
+@media(max-width:420px){
+ .nexus-shell .nexus-capcut-fonts{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .nexus-shell .nexus-capcut-effects-browser .nexus-effect-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .nexus-shell .nexus-capcut-filters-browser .nexus-filter-carousel{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
