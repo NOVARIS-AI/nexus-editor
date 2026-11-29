@@ -1014,3 +1014,96 @@ body .nexus-text-overlay[contenteditable="true"]{
     white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
   }
 }
+
+
+/* Text controls are rendered inside the editor shell (not the body portal).
+   Keep the same visual treatment on the actual mounted Text panel. */
+@media (max-width:760px){
+  .nexus-shell .nexus-capcut-text-panel,
+  .nexus-shell .nexus-context-controls.nexus-capcut-text-panel{
+    display:block!important;width:100%!important;max-width:100%!important;
+    min-width:0!important;box-sizing:border-box!important;overflow:visible!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-editor,
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-content{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    gap:12px!important;width:100%!important;max-width:100%!important;
+    min-width:0!important;box-sizing:border-box!important;overflow:visible!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs{
+    display:flex!important;flex-flow:row nowrap!important;justify-content:flex-start!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+    -webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain!important;
+    touch-action:pan-x!important;scrollbar-width:none!important;
+    padding:3px 24px 9px 3px!important;gap:8px!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs>button{
+    flex:0 0 auto!important;width:auto!important;min-width:max-content!important;
+    scroll-snap-align:start!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs::-webkit-scrollbar{display:none!important}
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-categories{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;max-width:100%!important;
+    min-width:0!important;overflow:visible!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-categories>button{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    width:100%!important;min-width:0!important;min-height:42px!important;
+    padding:8px 5px!important;border-radius:12px!important;
+    border:1px solid rgba(255,255,255,.16)!important;
+    background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.035))!important;
+    color:#f7f2ff!important;font-size:11px!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-categories>button.active{
+    background:linear-gradient(145deg,rgba(167,123,232,.34),rgba(103,73,145,.2))!important;
+    border-color:rgba(198,164,255,.9)!important;
+    box-shadow:inset 0 0 0 1px rgba(198,164,255,.2),0 4px 16px rgba(130,88,190,.18)!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-presets{
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;min-width:0!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-presets>button{
+    display:flex!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:7px!important;min-width:0!important;
+    min-height:82px!important;padding:8px 5px!important;border-radius:13px!important;
+    border:1px solid rgba(255,255,255,.16)!important;
+    background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.045))!important;
+    color:#f8f5ff!important;overflow:hidden!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .style-sample{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    width:100%!important;height:43px!important;border-radius:8px!important;
+    background:radial-gradient(circle,rgba(180,145,255,.22),rgba(255,255,255,.035))!important;
+    font-size:25px!important;font-weight:850!important;line-height:1!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .style-clean{color:#fff!important;text-shadow:0 2px 8px #000!important}
+  .nexus-shell .nexus-capcut-text-panel .style-bold{color:#fff4dc!important;text-shadow:2px 3px 0 #171321,-1px -1px 0 #171321!important}
+  .nexus-shell .nexus-capcut-text-panel .style-neon{color:#9ffaff!important;text-shadow:0 0 5px #fff,0 0 14px #21d9ff,0 0 24px #21d9ff!important}
+  .nexus-shell .nexus-capcut-text-panel .style-gold{color:#ffe0a0!important;text-shadow:0 2px 12px rgba(255,177,57,.72)!important;background:rgba(24,18,30,.78)!important}
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-presets small{
+    font-size:10px!important;line-height:1.2!important;text-align:center!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  /* Swipeable rows live in both the body portal and the editor shell. */
+  .nexus-shell .nexus-capcut-tabs,
+  .nexus-shell .nexus-effect-categories,
+  .nexus-shell .nexus-creative-category-strip,
+  .nexus-shell .nexus-audio-track-carousel,
+  .nexus-shell .nexus-capcut-template-row,
+  .nexus-shell .nexus-mobile-tool-dock,
+  .nexus-shell .editor-tool-dock{
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;scroll-behavior:smooth!important;
+    scrollbar-width:none!important;max-width:100%!important;
+  }
+  .nexus-shell .nexus-capcut-tabs::-webkit-scrollbar,
+  .nexus-shell .nexus-effect-categories::-webkit-scrollbar,
+  .nexus-shell .nexus-creative-category-strip::-webkit-scrollbar,
+  .nexus-shell .nexus-audio-track-carousel::-webkit-scrollbar,
+  .nexus-shell .nexus-capcut-template-row::-webkit-scrollbar,
+  .nexus-shell .nexus-mobile-tool-dock::-webkit-scrollbar,
+  .nexus-shell .editor-tool-dock::-webkit-scrollbar{display:none!important}
+}
