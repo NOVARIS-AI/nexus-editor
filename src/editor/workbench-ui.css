@@ -441,3 +441,24 @@
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
   }
 }
+
+
+/* Tool-type behaviour: only full workspaces replace the timeline. Compact drawers
+   leave the timeline visible; every tool keeps the one shared preview above. */
+@media(max-width:760px){
+  body:has(> .nexus-mobile-tool-sheet:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone{
+    visibility:visible!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="filters"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="adjust"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="motion"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="background"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-timeline-zone{
+    visibility:hidden!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="filters"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-preview-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="adjust"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-preview-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="motion"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-preview-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="background"]:not(.is-closed)) .nexus-shell .nexus-studio-page .editor-preview-zone{
+    flex:1 1 auto!important;min-height:0!important;
+  }
+}
