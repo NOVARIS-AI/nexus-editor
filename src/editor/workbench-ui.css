@@ -838,3 +838,96 @@ body .nexus-text-overlay[contenteditable="true"]{
   }
   body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-slider input{grid-column:1/-1!important;width:100%!important}
 }
+
+
+/* Mobile scroll + Text > Styles visual repair (body-level tool-sheet portal). */
+@media (max-width:760px){
+  /* Make every horizontal swipe rail reach its true final item on touch screens. */
+  body>.nexus-mobile-tool-sheet [style*="overflow-x"],
+  body>.nexus-mobile-tool-sheet .nexus-capcut-tabs,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-style-categories,
+  body>.nexus-mobile-tool-sheet .nexus-audio-track-carousel,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-template-row,
+  .nexus-shell .editor-tool-dock,
+  .nexus-shell .nexus-subtool-ribbon{
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    scroll-behavior:smooth!important;
+    scroll-snap-type:x proximity!important;
+    touch-action:pan-x pan-y!important;
+    scrollbar-width:none!important;
+    max-width:100%!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-capcut-tabs>button,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories>button,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-style-categories>button,
+  body>.nexus-mobile-tool-sheet .nexus-audio-track-carousel>*,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-template-row>*,
+  .nexus-shell .editor-tool-dock>button,
+  .nexus-shell .nexus-subtool-ribbon>button{
+    flex:0 0 auto!important;
+    scroll-snap-align:start!important;
+  }
+  body>.nexus-mobile-tool-sheet [style*="overflow-x"]::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-tabs::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-style-categories::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-audio-track-carousel::-webkit-scrollbar,
+  .nexus-shell .editor-tool-dock::-webkit-scrollbar,
+  .nexus-shell .nexus-subtool-ribbon::-webkit-scrollbar{display:none!important}
+
+  /* Text > Styles: keep every control visible and give each style choice a clear tile. */
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-content{
+    display:flex!important;flex-direction:column!important;gap:13px!important;
+    width:100%!important;min-width:0!important;overflow:visible!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-categories{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    width:100%!important;gap:8px!important;overflow:visible!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-categories>button{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    min-height:42px!important;padding:8px 5px!important;white-space:normal!important;
+    line-height:1.15!important;font-weight:650!important;
+    background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035))!important;
+    border:1px solid rgba(255,255,255,.13)!important;border-radius:12px!important;
+    color:#f5effb!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-categories>button.active{
+    background:linear-gradient(145deg,rgba(167,123,232,.32),rgba(103,73,145,.18))!important;
+    border-color:rgba(198,164,255,.85)!important;
+    box-shadow:inset 0 0 0 1px rgba(198,164,255,.2),0 4px 16px rgba(130,88,190,.16)!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-colours{
+    display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:10px!important;padding:5px 2px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-colours>button{
+    display:block!important;min-width:0!important;width:100%!important;
+    min-height:42px!important;aspect-ratio:1!important;border-radius:12px!important;
+    border:2px solid rgba(255,255,255,.28)!important;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 3px 12px rgba(0,0,0,.2)!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-tools{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-style-tools>button{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    min-width:0!important;min-height:44px!important;padding:8px 5px!important;
+    white-space:normal!important;line-height:1.2!important;
+    border-radius:12px!important;border:1px solid rgba(255,255,255,.14)!important;
+    background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.035))!important;
+    color:#f8f5ff!important;font-size:11px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-slider{
+    display:grid!important;grid-template-columns:1fr auto!important;gap:8px 12px!important;
+    align-items:center!important;width:100%!important;min-width:0!important;
+    padding:10px 12px!important;border-radius:13px!important;
+    background:rgba(255,255,255,.055)!important;border:1px solid rgba(255,255,255,.09)!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="text"] .nexus-capcut-slider input{
+    grid-column:1/-1!important;width:100%!important;min-width:0!important;
+  }
+}
