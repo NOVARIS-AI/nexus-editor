@@ -337,3 +337,107 @@
 @media(prefers-reduced-motion:reduce){
   .nexus-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* NEXUS editor finishing pass: consistent glass controls and layered tool surfaces. */
+.nexus-shell .nexus-mobile-tool-sheet input[type="range"],
+.nexus-shell .nexus-context-controls input[type="range"],
+.nexus-shell .editor-transport input[type="range"]{
+  appearance:none!important;-webkit-appearance:none!important;
+  width:100%!important;height:12px!important;min-height:12px!important;
+  border:1px solid rgba(255,255,255,.22)!important;border-radius:999px!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.07))!important;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.48),0 1px 0 rgba(255,255,255,.08)!important;
+  accent-color:#c6a4ff!important;cursor:pointer!important;
+}
+.nexus-shell .nexus-mobile-tool-sheet input[type="range"]::-webkit-slider-thumb,
+.nexus-shell .nexus-context-controls input[type="range"]::-webkit-slider-thumb,
+.nexus-shell .editor-transport input[type="range"]::-webkit-slider-thumb{
+  appearance:none!important;-webkit-appearance:none!important;
+  width:25px!important;height:25px!important;border-radius:50%!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  background:linear-gradient(145deg,#fff 0%,#e7d7ff 34%,#a77be8 100%)!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.55),inset 0 1px 2px rgba(255,255,255,.9)!important;
+}
+.nexus-shell .nexus-mobile-tool-sheet input[type="range"]::-moz-range-thumb,
+.nexus-shell .nexus-context-controls input[type="range"]::-moz-range-thumb,
+.nexus-shell .editor-transport input[type="range"]::-moz-range-thumb{
+  width:25px!important;height:25px!important;border-radius:50%!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  background:linear-gradient(145deg,#fff 0%,#e7d7ff 34%,#a77be8 100%)!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.55),inset 0 1px 2px rgba(255,255,255,.9)!important;
+}
+.nexus-shell .nexus-preview-keyframe-bar{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:9px!important;min-height:42px!important;padding:5px 10px!important;
+  margin:5px auto!important;width:max-content!important;max-width:100%!important;
+  border:1px solid rgba(220,202,255,.28)!important;border-radius:999px!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(148,117,190,.12))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 8px 24px rgba(0,0,0,.25)!important;
+  backdrop-filter:blur(18px) saturate(145%)!important;
+}
+.nexus-shell .nexus-preview-keyframe-bar button{
+  display:grid!important;place-items:center!important;width:31px!important;height:31px!important;
+  min-width:31px!important;padding:0!important;border-radius:50%!important;
+  border:1px solid rgba(255,255,255,.2)!important;background:rgba(255,255,255,.1)!important;
+  color:#f5efff!important;
+}
+.nexus-shell .nexus-preview-keyframe-bar button:disabled{opacity:.35!important}
+.nexus-shell .nexus-preview-keyframe-bar .nexus-keyframe-add{
+  color:#241a31!important;background:linear-gradient(145deg,#fff,#cdb0f4)!important;
+  border-color:rgba(255,255,255,.8)!important;
+}
+.nexus-shell .nexus-preview-keyframe-bar span{
+  color:#e9dfff!important;font-size:10px!important;font-weight:650!important;
+  white-space:nowrap!important;
+}
+.nexus-shell .nexus-overlay-stack-list{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;width:100%!important;max-height:180px!important;
+  overflow:auto!important;padding:2px!important;
+}
+.nexus-shell .nexus-overlay-stack-list button{
+  display:flex!important;align-items:center!important;gap:8px!important;
+  min-width:0!important;min-height:42px!important;padding:8px 10px!important;
+  border:1px solid rgba(255,255,255,.13)!important;border-radius:12px!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.035))!important;
+  color:#eee8f6!important;text-align:left!important;
+}
+.nexus-shell .nexus-overlay-stack-list button.active,
+.nexus-shell .nexus-overlay-stack-list button[aria-pressed="true"]{
+  border-color:rgba(198,164,255,.72)!important;
+  background:rgba(160,119,211,.2)!important;
+}
+.nexus-shell .nexus-video-overlay-editor{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;width:100%!important;min-width:0!important;
+}
+.nexus-shell .nexus-video-overlay-editor .nexus-effect-group,
+.nexus-shell .nexus-video-overlay-editor .nexus-context-controls{
+  grid-column:1/-1!important;min-width:0!important;
+}
+.nexus-shell .nexus-video-overlay-editor label{
+  display:flex!important;flex-direction:column!important;gap:6px!important;
+  min-width:0!important;color:#cfc6dc!important;font-size:10px!important;
+}
+.nexus-shell .nexus-video-overlay-editor input,
+.nexus-shell .nexus-video-overlay-editor select{
+  width:100%!important;min-width:0!important;box-sizing:border-box!important;
+}
+@media(max-width:760px){
+  body>.nexus-mobile-tool-sheet[data-tool="filters"] .nexus-effect-grid,
+  body>.nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-grid{
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;max-height:none!important;overflow-y:auto!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="filters"] .nexus-effect-grid>button,
+  body>.nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-grid>button{
+    min-width:0!important;width:100%!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="overlay"] .nexus-overlay-stack-list{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:23dvh!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="overlay"] .nexus-video-overlay-editor{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
