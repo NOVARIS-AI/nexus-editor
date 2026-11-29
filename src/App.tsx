@@ -1474,7 +1474,10 @@ export default function App() {
       }
       if ((event.key === "Delete" || event.key === "Backspace") && page === "editor") {
         if (selectedImageLayer) {
+          const layer=imageLayers.find(item=>item.id===selectedImageLayer);
+          const track=trackStates.find(item=>item.id===layer?.trackId);
           event.preventDefault();
+          if(layer?.locked||track?.locked){setStatus("This overlay or its track is locked. Unlock it before deleting.");return;}
           recordProjectHistory();
           setImageLayers(old => old.filter(layer => layer.id !== selectedImageLayer));
           setSelectedImageLayer(null);
@@ -1482,7 +1485,10 @@ export default function App() {
           return;
         }
         if (selectedTextLayer) {
+          const layer=textLayers.find(item=>item.id===selectedTextLayer);
+          const track=trackStates.find(item=>item.id===layer?.trackId);
           event.preventDefault();
+          if(layer?.locked||track?.locked){setStatus("This text layer or its track is locked. Unlock it before deleting.");return;}
           recordProjectHistory();
           setTextLayers(old => old.filter(layer => layer.id !== selectedTextLayer));
           setSelectedTextLayer(null);
@@ -1491,6 +1497,9 @@ export default function App() {
         }
         if (selected) {
           event.preventDefault();
+          const clip=clips.find(item=>item.id===selected);
+          const track=trackStates.find(item=>item.id===clip?.trackId);
+          if(track?.locked){setStatus("This track is locked. Unlock it before deleting the selected clip.");return;}
           applyClipChange(clips.filter(clip => clip.id !== selected), "Selected clip deleted. Use Undo to restore it.");
           setSelected(null);
         }
@@ -1498,7 +1507,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onEditorShortcut);
     return () => window.removeEventListener("keydown", onEditorShortcut);
-  }, [page, editorView, selected, selectedImageLayer, selectedTextLayer, clips, imageLayers, textLayers, undoStack, redoStack, previewPlaying, exportFps, duration]);
+  }, [page, editorView, selected, selectedImageLayer, selectedTextLayer, clips, imageLayers, textLayers, trackStates, undoStack, redoStack, previewPlaying, exportFps, duration]);
   async function openNativeMediaPicker(types: string[], fallback: { current: HTMLInputElement | null }) {
     if (!isNativeAndroid()) { fallback.current?.click(); return; }
     try {
