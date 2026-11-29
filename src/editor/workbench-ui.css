@@ -542,3 +542,141 @@
   body>.nexus-mobile-tool-sheet .nexus-capcut-effects-browser .nexus-effect-grid>button img,
   body>.nexus-mobile-tool-sheet .nexus-capcut-filters-browser .nexus-filter-carousel>button img{width:100%!important;aspect-ratio:1/1!important;object-fit:cover!important}
 }
+
+
+/* NEXUS mobile creative browsers: style the body-level portal, not .nexus-shell. */
+@media(max-width:760px){
+  body>.nexus-mobile-tool-sheet[data-tool="effects"],
+  body>.nexus-mobile-tool-sheet[data-tool="filters"]{
+    max-height:64dvh!important;
+    min-height:310px!important;
+    padding:12px 12px calc(14px + env(safe-area-inset-bottom))!important;
+    overflow-y:auto!important;
+    background:rgba(20,21,26,.985)!important;
+    border:1px solid rgba(213,190,255,.24)!important;
+    box-shadow:0 -18px 54px rgba(0,0,0,.58),0 0 30px rgba(156,112,220,.08)!important;
+    backdrop-filter:blur(26px) saturate(1.35)!important;
+  }
+  body:has(>.nexus-mobile-tool-sheet[data-tool="effects"]:not(.is-closed)) .nexus-shell .editor-timeline-zone,
+  body:has(>.nexus-mobile-tool-sheet[data-tool="filters"]:not(.is-closed)) .nexus-shell .editor-timeline-zone{
+    visibility:hidden!important;
+  }
+  body:has(>.nexus-mobile-tool-sheet[data-tool="effects"]:not(.is-closed)) .nexus-shell .editor-preview-zone,
+  body:has(>.nexus-mobile-tool-sheet[data-tool="filters"]:not(.is-closed)) .nexus-shell .editor-preview-zone{
+    flex:1 1 auto!important;min-height:0!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-capcut-effects-browser,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-filters-browser{
+    display:flex!important;flex-direction:column!important;gap:12px!important;
+    width:100%!important;min-width:0!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-section-head{
+    position:sticky!important;top:-12px!important;z-index:5!important;
+    padding:8px 0 10px!important;background:rgba(20,21,26,.97)!important;
+    border-bottom:1px solid rgba(255,255,255,.09)!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-section-head b{
+    display:block!important;font-size:17px!important;font-weight:750!important;letter-spacing:-.3px!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-section-head small{
+    display:block!important;margin-top:3px!important;color:rgba(235,230,244,.58)!important;font-size:10px!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-done{
+    border:1px solid rgba(208,180,255,.3)!important;border-radius:20px!important;
+    padding:8px 13px!important;background:rgba(160,120,220,.17)!important;color:#eee3ff!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-reference-note{display:none!important}
+  body>.nexus-mobile-tool-sheet .nexus-capcut-browser-search-label{display:none!important}
+  body>.nexus-mobile-tool-sheet .nexus-creative-search{
+    display:flex!important;align-items:center!important;gap:8px!important;
+    min-height:40px!important;padding:0 12px!important;border-radius:13px!important;
+    background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.1)!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-search input{
+    flex:1!important;min-width:0!important;background:transparent!important;border:0!important;
+    outline:0!important;color:#fff!important;font-size:12px!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories{
+    display:flex!important;flex-wrap:nowrap!important;gap:8px!important;
+    overflow-x:auto!important;scrollbar-width:none!important;padding:1px 0 5px!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories::-webkit-scrollbar{display:none!important}
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories>button{
+    flex:0 0 auto!important;min-height:31px!important;padding:0 13px!important;
+    border-radius:18px!important;background:rgba(255,255,255,.065)!important;
+    border:1px solid rgba(255,255,255,.08)!important;color:rgba(244,239,250,.7)!important;
+    font-size:10px!important;font-weight:650!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories>button.active{
+    background:rgba(183,145,245,.23)!important;border-color:rgba(198,164,255,.7)!important;color:#fff!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-grid{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:10px!important;width:100%!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-filter-carousel{
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;overflow:visible!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-grid>button,
+  body>.nexus-mobile-tool-sheet .nexus-filter-carousel>button{
+    position:relative!important;display:flex!important;flex-direction:column!important;
+    align-items:stretch!important;gap:5px!important;min-width:0!important;
+    padding:5px!important;border-radius:13px!important;overflow:hidden!important;
+    background:rgba(255,255,255,.055)!important;border:1px solid rgba(255,255,255,.09)!important;
+    color:#f7f3fb!important;text-align:left!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-grid>button.active,
+  body>.nexus-mobile-tool-sheet .nexus-filter-carousel>button.active{
+    border-color:#c4a2ff!important;background:rgba(163,125,226,.19)!important;
+    box-shadow:0 0 0 1px rgba(196,162,255,.22),0 5px 20px rgba(140,95,210,.13)!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-grid>button>b,
+  body>.nexus-mobile-tool-sheet .nexus-filter-carousel>button>b{
+    order:2!important;font-size:10px!important;line-height:1.2!important;
+    font-weight:700!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-grid>button>small,
+  body>.nexus-mobile-tool-sheet .nexus-filter-carousel>button>small{
+    order:3!important;font-size:8px!important;color:rgba(239,233,247,.53)!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-thumb{
+    order:1!important;display:block!important;position:relative!important;width:100%!important;
+    aspect-ratio:1.08/1!important;min-height:0!important;overflow:hidden!important;
+    border-radius:9px!important;background:linear-gradient(135deg,#35313e,#17171d)!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-thumb img,
+  body>.nexus-mobile-tool-sheet .nexus-effect-thumb video{
+    display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+    object-fit:cover!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-effect-thumb>i{display:none!important}
+  body>.nexus-mobile-tool-sheet .nexus-asset-favourite{position:absolute!important;top:8px!important;right:8px!important;z-index:3!important}
+  body>.nexus-mobile-tool-sheet .nexus-creative-intensity{
+    display:grid!important;grid-template-columns:1fr auto!important;gap:5px 10px!important;
+    align-items:center!important;padding:10px 12px!important;border-radius:13px!important;
+    background:rgba(255,255,255,.055)!important;border:1px solid rgba(255,255,255,.08)!important;
+    color:#f5effb!important;font-size:11px!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-intensity input{
+    grid-column:1/-1!important;width:100%!important;height:8px!important;accent-color:#c3a0ff!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-creative-intensity input::-webkit-slider-thumb{
+    width:22px!important;height:22px!important;border-radius:50%!important;
+    background:linear-gradient(145deg,#fff,#c7a7f5)!important;border:2px solid rgba(255,255,255,.75)!important;
+    box-shadow:0 2px 12px #0008!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-capcut-text-panel .nexus-capcut-keyboard-hint{display:none!important}
+  body>.nexus-mobile-tool-sheet .nexus-capcut-text-panel .nexus-capcut-tabs{
+    display:flex!important;flex-wrap:nowrap!important;gap:7px!important;overflow-x:auto!important;
+  }
+  body>.nexus-mobile-tool-sheet .nexus-capcut-text-panel .nexus-capcut-tabs>button{
+    flex:0 0 auto!important;min-width:max-content!important;padding:9px 12px!important;border-radius:18px!important;
+  }
+}
+body .nexus-text-overlay[contenteditable="true"]{
+  cursor:text!important;user-select:text!important;-webkit-user-select:text!important;
+  touch-action:manipulation!important;outline:1px dashed rgba(189,160,242,.9)!important;
+  outline-offset:5px!important;
+}
