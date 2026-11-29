@@ -2,7 +2,7 @@ import type { MediaAsset, TimelineClip, TimelineImageLayer, TimelineTextLayer, T
 import { compileClipTiming } from "./render-timing";
 import { getNexusDeviceProfile } from "./device-profile";
 import { CREATIVE_FILTER_CSS } from "./creative-library";
-import { getSoftNoiseGateGain } from "./audio-processing";
+import { getSoftNoiseGateGain, getVoiceFxSettings } from "./audio-processing";
 import { drawCreativeEffect, getCreativeEffectCss } from "./creative-effect-engine";
 
 const FILTER_CSS: Record<string, string> = { ...CREATIVE_FILTER_CSS, "Original":"none","Cinematic":"contrast(1.16) saturate(1.18)","Vintage":"sepia(.42) contrast(1.04)","Warm":"sepia(.18) saturate(1.28)","Cool":"hue-rotate(12deg) saturate(.9)","B&W":"grayscale(1)","Noir":"grayscale(1) contrast(1.35)","Matte":"contrast(.88) saturate(.82) brightness(1.08)","Fade":"contrast(.88) saturate(.82) brightness(1.08)","Film Grain":"contrast(1.08) saturate(.88)","Golden":"sepia(.18) saturate(1.28)","Arctic":"hue-rotate(12deg) saturate(.9)","Dream":"brightness(1.08) saturate(1.12)","Vivid":"saturate(1.45) contrast(1.08)","Teal Orange":"contrast(1.16) saturate(1.18)","Soft Glow":"brightness(1.08) saturate(1.12)","Sepia":"sepia(.65)","Retro 70s":"sepia(.3) saturate(1.2)","Retro 90s":"sepia(.18) contrast(1.12)","Kodachrome":"sepia(.25) saturate(1.25) contrast(1.08)","Portra":"saturate(1.35) contrast(1.05)","Ektar":"saturate(1.5) contrast(1.1)","Fuji Film":"hue-rotate(-8deg) saturate(1.1)","Polaroid":"sepia(.25) saturate(1.3) brightness(1.05)","Bleach Bypass":"grayscale(1) contrast(1.2)","Cross Process":"hue-rotate(25deg) saturate(1.25)","Moody":"contrast(1.18) saturate(.85)","Dark Drama":"brightness(.86) contrast(1.25)","Bright Day":"brightness(1.12) saturate(1.08)","Pastel":"saturate(.75) brightness(1.06)","Rose":"sepia(.12) hue-rotate(-12deg) saturate(1.15)","Lavender":"hue-rotate(18deg) saturate(.9)","Mint":"hue-rotate(70deg) saturate(.8)","Ocean Blue":"hue-rotate(165deg) saturate(1.15)","Sunset":"sepia(.22) saturate(1.45)","Autumn":"sepia(.32) saturate(1.1)","Winter":"hue-rotate(190deg) saturate(.85)","Spring":"hue-rotate(-25deg) saturate(1.15)","Summer":"sepia(.12) saturate(1.25) brightness(1.08)","Neon":"saturate(1.5) hue-rotate(-8deg)","Cyberpunk":"hue-rotate(145deg) saturate(1.5) contrast(1.12)","Monochrome Blue":"hue-rotate(185deg) saturate(1.4) contrast(1.1)","Monochrome Red":"grayscale(1) sepia(.25)","High Contrast":"grayscale(1) sepia(.25) hue-rotate(300deg)","Low Contrast":"contrast(1.35) saturate(1.08)","Soft Portrait":"contrast(.92) brightness(1.04)","Skin Warmth":"contrast(.96) saturate(.9)","Desaturated":"sepia(.12) saturate(1.25)","Rich Color":"saturate(.65)","Night":"saturate(1.6) contrast(1.12)"};
@@ -145,7 +145,7 @@ export async function renderTimeline(input: RenderInput): Promise<Blob> {
     masterOutput.gain.value = Math.max(0, Math.min(1, Number.isFinite(input.masterGain) ? input.masterGain! : 0.9));
     masterLimiter.connect(masterOutput); masterOutput.connect(audioDestination);
   }
-  const audioNodes = new Map<string, { element: HTMLMediaElement; highPass: BiquadFilterNode; lowPass: BiquadFilterNode; compressor: DynamicsCompressorNode; analyser: AnalyserNode; gateBuffer: Float32Array; gain: GainNode; panner?: StereoPannerNode }>();
+  const audioNodes = new Map<string, { element: HTMLMediaElement; highPass: BiquadFilterNode; lowPass: BiquadFilterNode; compressor: DynamicsCompressorNode; analyser: AnalyserNode; gateBuffer: Float32Array; gain: GainNode; panner?: StereoPannerNode; delay: DelayNode; echoSend: GainNode; echoFeedback: GainNode }>();
   const activeVideos: HTMLVideoElement[] = [];
   let canvasStream: MediaStream | null = null;
   let raf = 0;
@@ -187,8 +187,8 @@ export async function renderTimeline(input: RenderInput): Promise<Blob> {
         throwIfAborted();
         if (audioContext && audioDestination) {
           const source = audioContext.createMediaElementSource(video);
-          const highPass = audioContext.createBiquadFilter(); highPass.type = "highpass"; highPass.frequency.value = 20; const lowPass = audioContext.createBiquadFilter(); lowPass.type = "lowpass"; lowPass.frequency.value = 20000; const compressor = audioContext.createDynamicsCompressor(); compressor.threshold.value = 0; compressor.knee.value = 30; compressor.ratio.value = 1; compressor.attack.value = 0.003; compressor.release.value = 0.25; const analyser = audioContext.createAnalyser(); analyser.fftSize = 256; const gateBuffer = new Float32Array(analyser.fftSize); const gain = audioContext.createGain(); const panner = audioContext.createStereoPanner(); source.connect(highPass); highPass.connect(lowPass); lowPass.connect(compressor); compressor.connect(analyser); analyser.connect(gain); gain.connect(panner); panner.connect(masterLimiter || audioDestination);
-          video.muted = false; audioNodes.set(clip.id, { element: video, highPass, lowPass, compressor, analyser, gateBuffer, gain, panner });
+          const highPass = audioContext.createBiquadFilter(); highPass.type = "highpass"; highPass.frequency.value = 20; const lowPass = audioContext.createBiquadFilter(); lowPass.type = "lowpass"; lowPass.frequency.value = 20000; const compressor = audioContext.createDynamicsCompressor(); compressor.threshold.value = 0; compressor.knee.value = 30; compressor.ratio.value = 1; compressor.attack.value = 0.003; compressor.release.value = 0.25; const analyser = audioContext.createAnalyser(); analyser.fftSize = 256; const gateBuffer = new Float32Array(analyser.fftSize); const gain = audioContext.createGain(); const panner = audioContext.createStereoPanner(); const delay = audioContext.createDelay(1); delay.delayTime.value = 0.28; const echoSend = audioContext.createGain(); echoSend.gain.value = 0; const echoFeedback = audioContext.createGain(); echoFeedback.gain.value = 0.22; source.connect(highPass); highPass.connect(lowPass); lowPass.connect(compressor); compressor.connect(analyser); analyser.connect(gain); gain.connect(panner); gain.connect(echoSend); echoSend.connect(delay); delay.connect(panner); delay.connect(echoFeedback); echoFeedback.connect(delay); panner.connect(masterLimiter || audioDestination);
+          video.muted = false; audioNodes.set(clip.id, { element: video, highPass, lowPass, compressor, analyser, gateBuffer, gain, panner, delay, echoSend, echoFeedback });
         }
         mediaByClip.set(clip.id, video); activeVideos.push(video);
       } else {
@@ -202,8 +202,8 @@ export async function renderTimeline(input: RenderInput): Promise<Blob> {
         throwIfAborted();
         if (audioContext && audioDestination) {
           const source = audioContext.createMediaElementSource(audio);
-          const highPass = audioContext.createBiquadFilter(); highPass.type = "highpass"; highPass.frequency.value = 20; const lowPass = audioContext.createBiquadFilter(); lowPass.type = "lowpass"; lowPass.frequency.value = 20000; const compressor = audioContext.createDynamicsCompressor(); compressor.threshold.value = 0; compressor.knee.value = 30; compressor.ratio.value = 1; compressor.attack.value = 0.003; compressor.release.value = 0.25; const analyser = audioContext.createAnalyser(); analyser.fftSize = 256; const gateBuffer = new Float32Array(analyser.fftSize); const gain = audioContext.createGain(); const panner = audioContext.createStereoPanner(); source.connect(highPass); highPass.connect(lowPass); lowPass.connect(compressor); compressor.connect(analyser); analyser.connect(gain); gain.connect(panner); panner.connect(masterLimiter || audioDestination);
-          audioNodes.set(clip.id, { element: audio, highPass, lowPass, compressor, analyser, gateBuffer, gain, panner });
+          const highPass = audioContext.createBiquadFilter(); highPass.type = "highpass"; highPass.frequency.value = 20; const lowPass = audioContext.createBiquadFilter(); lowPass.type = "lowpass"; lowPass.frequency.value = 20000; const compressor = audioContext.createDynamicsCompressor(); compressor.threshold.value = 0; compressor.knee.value = 30; compressor.ratio.value = 1; compressor.attack.value = 0.003; compressor.release.value = 0.25; const analyser = audioContext.createAnalyser(); analyser.fftSize = 256; const gateBuffer = new Float32Array(analyser.fftSize); const gain = audioContext.createGain(); const panner = audioContext.createStereoPanner(); const delay = audioContext.createDelay(1); delay.delayTime.value = 0.28; const echoSend = audioContext.createGain(); echoSend.gain.value = 0; const echoFeedback = audioContext.createGain(); echoFeedback.gain.value = 0.22; source.connect(highPass); highPass.connect(lowPass); lowPass.connect(compressor); compressor.connect(analyser); analyser.connect(gain); gain.connect(panner); gain.connect(echoSend); echoSend.connect(delay); delay.connect(panner); delay.connect(echoFeedback); echoFeedback.connect(delay); panner.connect(masterLimiter || audioDestination);
+          audioNodes.set(clip.id, { element: audio, highPass, lowPass, compressor, analyser, gateBuffer, gain, panner, delay, echoSend, echoFeedback });
         }
       }
     }
@@ -424,9 +424,13 @@ export async function renderTimeline(input: RenderInput): Promise<Blob> {
           const fadeOut = clip.fadeOut ? Math.min(1, remaining / clip.fadeOut) : 1;
           const gateStrength = Math.max(0, Math.min(100, clip.noiseGate ?? 0));
           let gateLevel = 1;
-          node.highPass.frequency.setTargetAtTime(Math.max(20, Math.min(1200, clip.highPassHz ?? 20)), audioContext!.currentTime, 0.025);
-          node.lowPass.frequency.setTargetAtTime(Math.max(1500, Math.min(20000, clip.lowPassHz ?? 20000)), audioContext!.currentTime, 0.025);
-          const compression = Math.max(0, Math.min(100, clip.compression ?? 0));
+          const voiceFx = getVoiceFxSettings(clip.voiceFx);
+          node.highPass.frequency.setTargetAtTime(Math.max(20, Math.min(1200, clip.highPassHz ?? voiceFx.highPassHz)), audioContext!.currentTime, 0.025);
+          node.lowPass.frequency.setTargetAtTime(Math.max(1500, Math.min(20000, clip.lowPassHz ?? voiceFx.lowPassHz)), audioContext!.currentTime, 0.025);
+          node.delay.delayTime.setTargetAtTime(voiceFx.delayTime, audioContext!.currentTime, 0.04);
+          node.echoSend.gain.setTargetAtTime(voiceFx.delayMix, audioContext!.currentTime, 0.04);
+          node.echoFeedback.gain.setTargetAtTime(voiceFx.delayFeedback, audioContext!.currentTime, 0.04);
+          const compression = Math.max(0, Math.min(100, clip.compression ?? voiceFx.compression));
           node.compressor.threshold.setTargetAtTime(compression ? -6 - compression * 0.24 : 0, audioContext!.currentTime, 0.025);
           node.compressor.ratio.setTargetAtTime(compression ? 1 + compression * 0.09 : 1, audioContext!.currentTime, 0.025);
           node.panner?.pan.setTargetAtTime(Math.max(-1, Math.min(1, (track?.pan ?? 0) + (clip.pan ?? 0))), audioContext!.currentTime, 0.025);
