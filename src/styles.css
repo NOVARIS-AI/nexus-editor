@@ -14364,3 +14364,121 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
     display:flex!important;visibility:visible!important;width:100%!important;height:48px!important;min-height:48px!important;flex:0 0 48px!important;overflow-x:auto!important;overflow-y:hidden!important;
   }
 }
+
+
+/* NEXUS glass control system — one consistent, thick slider treatment across editor tools. */
+.nexus-mobile-tool-sheet input[type="range"],
+.nexus-edit-adjustment input[type="range"],
+.nexus-audio-adjustment input[type="range"],
+.nexus-capcut-slider input[type="range"],
+.editor-transport input[type="range"] {
+  -webkit-appearance:none!important;appearance:none!important;
+  width:100%!important;min-width:0!important;height:24px!important;
+  border:1px solid rgba(255,255,255,.22)!important;border-radius:999px!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.23),rgba(255,255,255,.07) 48%,rgba(0,0,0,.24))!important;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.42),0 1px 0 rgba(255,255,255,.12)!important;
+  accent-color:#b99aff!important;cursor:pointer!important;touch-action:pan-y!important;
+}
+.nexus-mobile-tool-sheet input[type="range"]::-webkit-slider-thumb,
+.nexus-edit-adjustment input[type="range"]::-webkit-slider-thumb,
+.nexus-audio-adjustment input[type="range"]::-webkit-slider-thumb,
+.nexus-capcut-slider input[type="range"]::-webkit-slider-thumb,
+.editor-transport input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance:none!important;appearance:none!important;width:27px!important;height:27px!important;
+  border-radius:50%!important;border:1px solid rgba(255,255,255,.86)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(211,198,255,.78) 48%,rgba(124,93,190,.9))!important;
+  box-shadow:0 2px 9px rgba(0,0,0,.48),inset 0 1px 3px rgba(255,255,255,.95),0 0 0 3px rgba(180,145,255,.15)!important;
+}
+.nexus-mobile-tool-sheet input[type="range"]::-moz-range-thumb,
+.nexus-edit-adjustment input[type="range"]::-moz-range-thumb,
+.nexus-audio-adjustment input[type="range"]::-moz-range-thumb,
+.nexus-capcut-slider input[type="range"]::-moz-range-thumb,
+.editor-transport input[type="range"]::-moz-range-thumb {
+  width:27px!important;height:27px!important;border-radius:50%!important;
+  border:1px solid rgba(255,255,255,.86)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(211,198,255,.78) 48%,rgba(124,93,190,.9))!important;
+  box-shadow:0 2px 9px rgba(0,0,0,.48),inset 0 1px 3px rgba(255,255,255,.95),0 0 0 3px rgba(180,145,255,.15)!important;
+}
+.nexus-mobile-tool-sheet input[type="range"]::-moz-range-track,
+.nexus-edit-adjustment input[type="range"]::-moz-range-track,
+.nexus-audio-adjustment input[type="range"]::-moz-range-track,
+.nexus-capcut-slider input[type="range"]::-moz-range-track,
+.editor-transport input[type="range"]::-moz-range-track {
+  height:22px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.23),rgba(255,255,255,.07) 48%,rgba(0,0,0,.24));
+}
+.nexus-preview-keyframe-bar {
+  display:flex;align-items:center;justify-content:center;gap:10px;min-height:42px;
+  padding:4px 12px;margin:0 auto;width:min(100%,520px);border:1px solid rgba(255,255,255,.14);
+  border-radius:15px;background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(130,100,190,.10));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 6px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.nexus-preview-keyframe-bar button {
+  display:grid;place-items:center;width:32px;height:32px;border-radius:11px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);color:#fff;font-size:21px;
+}
+.nexus-preview-keyframe-bar button.nexus-keyframe-add {
+  width:38px;height:34px;background:linear-gradient(135deg,rgba(182,145,255,.34),rgba(90,170,220,.20));
+  border-color:rgba(204,180,255,.52);box-shadow:0 0 18px rgba(166,130,255,.18),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.nexus-preview-keyframe-bar button:disabled {opacity:.35}
+.nexus-preview-keyframe-bar span {font-size:10px;color:rgba(255,255,255,.72);min-width:70px;text-align:center}
+.nexus-speed-mode-tabs,.nexus-animation-mode-tabs {display:flex;gap:6px;padding:4px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.045)}
+.nexus-speed-mode-tabs button,.nexus-animation-mode-tabs button {flex:1;min-height:36px;border:0;border-radius:10px;background:transparent;color:rgba(255,255,255,.68);font-weight:650}
+.nexus-speed-mode-tabs button.active,.nexus-animation-mode-tabs button.active {background:linear-gradient(135deg,rgba(185,154,255,.28),rgba(111,185,225,.16));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.nexus-animation-preset-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.nexus-animation-preset-grid button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:88px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.035));color:#fff}
+.nexus-animation-preset-grid button span {font-size:23px}
+.nexus-animation-preset-grid button small {font-size:9px;color:rgba(255,255,255,.62)}
+.nexus-audio-adjustment {padding:14px!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:17px!important;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025))!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.nexus-audio-value-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nexus-audio-value-head strong {font-size:22px;letter-spacing:-.04em}
+.nexus-audio-adjustment label {display:grid;gap:6px;margin:10px 0}
+.nexus-audio-adjustment label b {font-size:12px}
+@media(max-width:760px) {
+  /* Filters and Adjust are full workspaces: cover the timeline, never the one shared preview. */
+  body > .nexus-mobile-tool-sheet[data-tool="filters"]:not(.is-closed),
+  body > .nexus-mobile-tool-sheet[data-tool="adjust"]:not(.is-closed),
+  body > .nexus-mobile-tool-sheet[data-tool="motion"]:not(.is-closed),
+  body > .nexus-mobile-tool-sheet[data-tool="background"]:not(.is-closed) {
+    position:fixed!important;left:0!important;right:0!important;
+    top:calc(38dvh + 76px)!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;
+    width:100vw!important;height:auto!important;min-height:190px!important;max-height:none!important;
+    display:flex!important;flex-direction:column!important;overflow:hidden!important;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;
+    border:1px solid rgba(255,255,255,.16)!important;border-radius:20px 20px 0 0!important;
+    background:linear-gradient(145deg,rgba(24,27,39,.96),rgba(12,15,23,.98))!important;
+    box-shadow:0 -14px 42px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.14)!important;
+    backdrop-filter:blur(22px)!important;-webkit-backdrop-filter:blur(22px)!important;
+    z-index:2147483002!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="adjust"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="motion"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="background"] .nexus-mobile-sheet-body {
+    display:flex!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="adjust"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="motion"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="background"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-creative-browser,
+  body > .nexus-mobile-tool-sheet[data-tool="adjust"] .nexus-creative-browser {
+    display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel {
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(82px,auto)!important;gap:9px!important;width:100%!important;
+    min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;padding:5px 2px 16px!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel>button {
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    width:100%!important;min-width:0!important;max-width:none!important;min-height:90px!important;
+    flex:none!important;padding:5px!important;border-radius:12px!important;
+    background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.13)!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel .nexus-creative-art {
+    flex:1 1 auto!important;width:100%!important;min-height:58px!important;aspect-ratio:1.25/1!important;border-radius:8px!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel>button>b {font-size:10px!important;color:#fff!important}
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel>button>small {font-size:8px!important;color:rgba(255,255,255,.6)!important}
+}
