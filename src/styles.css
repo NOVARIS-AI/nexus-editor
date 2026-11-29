@@ -14343,3 +14343,24 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
     display:none!important
   }
 }
+
+
+/* Keep the primary editor dock visible while Audio is open; stack its sub-toolbar directly above it. */
+@media (max-width:760px) {
+  body > nav.nexus-mobile-tool-dock.is-audio-open {
+    display:flex!important;visibility:visible!important;pointer-events:auto!important;z-index:2147483001!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"]:not(.is-closed) {
+    position:fixed!important;left:0!important;right:0!important;
+    bottom:calc(66px + env(safe-area-inset-bottom))!important;top:auto!important;
+    display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+    z-index:2147483002!important;width:100vw!important;min-height:52px!important;height:52px!important;max-height:52px!important;
+    padding:0 12px!important;overflow:visible!important;background:#12151c!important;border-top:1px solid #343d4b!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"] > .nexus-mobile-sheet-body {
+    display:flex!important;visibility:visible!important;width:100%!important;height:48px!important;min-height:48px!important;max-height:48px!important;overflow:hidden!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"] .nexus-audio-capcut-tabs {
+    display:flex!important;visibility:visible!important;width:100%!important;height:48px!important;min-height:48px!important;flex:0 0 48px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  }
+}
