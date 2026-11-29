@@ -18,7 +18,7 @@ export interface TimelineTrack {
 export interface TimelineTextLayer {
   id: string; trackId: string; start: number; duration: number; text: string; productionSceneId?: string;
   blendMode?: "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten" | "soft-light" | "hard-light";
-  color: string; fontSize: number; fontFamily: string; x?: number; y?: number; opacity?: number; rotation?: number; backgroundColor?: string; padding?: number; align?: "left" | "center" | "right"; shadow?: boolean; visible?: boolean; locked?: boolean; stackOrder?: number; groupId?: string; groupName?: string; animation?: "none" | "fade" | "pop" | "rise" | "drop" | "slide-left" | "slide-right" | "zoom-in" | "zoom-out" | "rotate" | "bounce" | "flip" | "blur-in" | "type-reveal" | "tracking" | "glow-pulse" | "shake" | "swing" | "elastic" | "wipe" | "drift" | "pulse" | "flicker" | "float" | "spin-pop";
+  color: string; fontSize: number; fontFamily: string; x?: number; y?: number; opacity?: number; rotation?: number; backgroundColor?: string; padding?: number; bubbleRadius?: number; bubbleBorder?: string; textShadow?: string; align?: "left" | "center" | "right"; shadow?: boolean; visible?: boolean; locked?: boolean; stackOrder?: number; groupId?: string; groupName?: string; animation?: "none" | "fade" | "pop" | "rise" | "drop" | "slide-left" | "slide-right" | "zoom-in" | "zoom-out" | "rotate" | "bounce" | "flip" | "blur-in" | "type-reveal" | "tracking" | "glow-pulse" | "shake" | "swing" | "elastic" | "wipe" | "drift" | "pulse" | "flicker" | "float" | "spin-pop";
 }
 export interface TimelineImageLayer {
   id: string; assetId: string; trackId: string; start: number; duration: number;
