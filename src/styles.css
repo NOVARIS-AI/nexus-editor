@@ -14482,3 +14482,74 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
   body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel>button>b {font-size:10px!important;color:#fff!important}
   body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-filter-carousel>button>small {font-size:8px!important;color:rgba(255,255,255,.6)!important}
 }
+
+
+/* Only audio subtools that need detailed controls expand; keep quick tabs compact. */
+@media(max-width:760px) {
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"],
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] {
+    height:min(226px,34dvh)!important;min-height:180px!important;max-height:min(226px,34dvh)!important;
+    padding:7px 12px calc(8px + env(safe-area-inset-bottom))!important;
+    overflow:hidden!important;border-radius:17px 17px 0 0!important;
+    background:linear-gradient(145deg,rgba(24,27,39,.97),rgba(12,15,23,.99))!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] .nexus-sheet-drag-handle {
+    display:flex!important;flex:0 0 8px!important;height:8px!important;min-height:8px!important;
+    align-items:center!important;justify-content:center!important;cursor:ns-resize!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"] .nexus-sheet-drag-handle span,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] .nexus-sheet-drag-handle span {
+    display:block!important;width:38px!important;height:4px!important;border-radius:99px!important;background:rgba(255,255,255,.38)!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"] .nexus-mobile-sheet-body,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] .nexus-mobile-sheet-body {
+    display:flex!important;flex:1 1 auto!important;min-height:0!important;height:100%!important;max-height:100%!important;
+    overflow:hidden!important;padding-top:4px!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"] .nexus-context-controls,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] .nexus-context-controls {
+    display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:8px!important;
+    min-height:0!important;width:100%!important;overflow-y:auto!important;overflow-x:hidden!important;
+  }
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="volume"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="fade"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="extract"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="audio-cleanup"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voice-effects"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="voiceover"] .nexus-effect-group,
+  body > .nexus-mobile-tool-sheet[data-tool="audio"][data-subtool="copyright"] .nexus-effect-group {
+    flex:0 0 auto!important;min-width:0!important;
+  }
+  /* Full workspaces do not pretend to be resizable drawers. */
+  body > .nexus-mobile-tool-sheet[data-tool="filters"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="adjust"] .nexus-sheet-drag-handle,
+  body > .nexus-mobile-tool-sheet[data-tool="background"] .nexus-sheet-drag-handle {
+    display:none!important;
+  }
+}
