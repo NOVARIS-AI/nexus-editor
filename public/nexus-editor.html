@@ -798,71 +798,80 @@
     }
 
     function captureVideoThumbnails(entry) {
-      const video = entry && entry.el;
-      if (!video || entry.type !== 'video' || !entry.file || entry._capturingThumbs) return;
+      // Never seek the live preview element to build thumbnails: doing so
+      // interrupts playback and can leave the canvas black between frames.
+      if (!entry || entry.type !== 'video' || !entry.url || entry._capturingThumbs) return;
       entry._capturingThumbs = true;
-      const previous = Number(video.currentTime) || 0;
-      const wasPlaying = !video.paused;
-      const duration = Number(video.duration) || entry.duration || 5;
-      const count = Math.max(8, Math.min(18, Math.ceil(duration * 0.8)));
-      const times = Array.from({ length: count }, (_, index) =>
-        Math.max(0, Math.min(Math.max(0, duration - 0.06), duration * ((index + 0.5) / count)))
-      );
+      const thumbVideo = document.createElement('video');
+      thumbVideo.muted = true;
+      thumbVideo.playsInline = true;
+      thumbVideo.preload = 'auto';
+      thumbVideo.src = entry.url;
       const thumbnails = [];
+      let finished = false;
       const finish = () => {
+        if (finished) return;
+        finished = true;
         entry.thumbnails = thumbnails;
-        try { video.currentTime = previous; } catch (_error) {}
-        if (wasPlaying) video.play().catch(() => {});
+        thumbVideo.pause();
+        thumbVideo.removeAttribute('src');
+        try { thumbVideo.load(); } catch (_error) {}
         entry._capturingThumbs = false;
         repaintMediaViews();
       };
-      const captureAt = (index) => {
-        if (index >= times.length) { finish(); return; }
-        const capture = () => {
-          try {
-            if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-              const width = 144;
-              const height = Math.max(64, Math.min(180, Math.round(width * video.videoHeight / video.videoWidth)));
-              const canvas = document.createElement('canvas');
-              canvas.width = width; canvas.height = height;
-              const ctx = canvas.getContext('2d', { alpha: false });
-              if (ctx) {
-                ctx.drawImage(video, 0, 0, width, height);
-                thumbnails.push(canvas.toDataURL('image/jpeg', 0.68));
+      const captureFrames = () => {
+        const duration = Number(thumbVideo.duration) || Number(entry.duration) || 5;
+        const count = Math.max(12, Math.min(48, Math.ceil(duration * 2)));
+        const times = Array.from({ length: count }, (_, index) =>
+          Math.max(0, Math.min(Math.max(0, duration - 0.08), duration * ((index + 0.5) / count)))
+        );
+        let index = 0;
+        const next = () => {
+          if (index >= times.length) { finish(); return; }
+          const timestamp = times[index];
+          let settled = false;
+          const capture = () => {
+            if (settled) return;
+            settled = true;
+            thumbVideo.removeEventListener('seeked', capture);
+            try {
+              if (thumbVideo.readyState >= 2 && thumbVideo.videoWidth > 0 && thumbVideo.videoHeight > 0) {
+                const width = 180;
+                const height = Math.max(72, Math.min(220, Math.round(width * thumbVideo.videoHeight / thumbVideo.videoWidth)));
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d', { alpha: false });
+                if (ctx) {
+                  ctx.drawImage(thumbVideo, 0, 0, width, height);
+                  thumbnails.push(canvas.toDataURL('image/jpeg', 0.78));
+                }
               }
+            } catch (error) {
+              console.warn('NEXUS filmstrip frame skipped:', error);
             }
-          } catch (error) {
-            console.warn('NEXUS local filmstrip frame skipped:', error);
+            index++;
+            if (index % 3 === 0 || index >= times.length) {
+              entry.thumbnails = [...thumbnails];
+              renderTimeline();
+            }
+            next();
+          };
+          if (Math.abs((Number(thumbVideo.currentTime) || 0) - timestamp) < 0.035 && thumbVideo.readyState >= 2) {
+            capture();
+          } else {
+            thumbVideo.addEventListener('seeked', capture, { once: true });
+            try { thumbVideo.currentTime = timestamp; }
+            catch (_error) { index++; next(); return; }
+            setTimeout(capture, 1800);
           }
-          if (index % 4 === 3 && thumbnails.length) {
-            entry.thumbnails = [...thumbnails];
-            renderTimeline();
-          }
-          captureAt(index + 1);
         };
-        if (Math.abs((Number(video.currentTime) || 0) - times[index]) < 0.04 && video.readyState >= 2) {
-          capture();
-          return;
-        }
-        let settled = false;
-        const settle = () => {
-          if (settled) return;
-          settled = true;
-          video.removeEventListener('seeked', settle);
-          capture();
-        };
-        video.addEventListener('seeked', settle, { once: true });
-        try {
-          video.currentTime = times[index];
-          setTimeout(settle, 1400);
-        } catch (_error) {
-          video.removeEventListener('seeked', settle);
-          captureAt(index + 1);
-        }
+        next();
       };
-      captureAt(0);
+      thumbVideo.addEventListener('loadedmetadata', captureFrames, { once: true });
+      thumbVideo.addEventListener('error', () => finish(), { once: true });
+      try { thumbVideo.load(); } catch (_error) { finish(); }
     }
-
     let filmstripRequestSequence = 0;
     window.addEventListener('message', (event) => {
       if (event.origin !== location.origin) return;
@@ -2934,7 +2943,7 @@
               : 'bg-[#191E2A] border-white/15 hover:border-white/35'
           }`;
 
-          const segCount = Math.max(1, Math.min(8, Math.floor(width / 46)));
+          const segCount = Math.max(1, Math.min(48, Math.ceil(width / 30)));
           let segsHtml = '';
           const mediaEntry = clip.mediaId ? mediaRegistry.get(clip.mediaId) : null;
           for (let k = 0; k < segCount; k++) {
@@ -2942,8 +2951,8 @@
               ? (mediaEntry.type === 'image' ? mediaEntry.url : (mediaEntry.thumbnails && mediaEntry.thumbnails.length ? mediaEntry.thumbnails[Math.min(mediaEntry.thumbnails.length - 1, Math.floor(k * mediaEntry.thumbnails.length / segCount))] : ''))
               : '';
             segsHtml += `
-              <div class="flex-1 h-[38px] rounded-[5px] bg-[#10141D] border border-white/[0.06] overflow-hidden relative flex items-center px-1.5">
-                ${thumbSrc ? `<img src="${thumbSrc}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-85 pointer-events-none" />` : (mediaEntry && mediaEntry.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center text-[9px] text-gray-500">VIDEO</span>' : '')}
+              <div class="flex-1 min-w-0 h-[42px] rounded-[2px] bg-[#10141D] border-r border-white/[0.10] overflow-hidden relative flex items-center">
+                ${thumbSrc ? `<img src="${thumbSrc}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-95 pointer-events-none" />` : (mediaEntry && mediaEntry.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center text-[9px] text-gray-500">VIDEO</span>' : '')}
                 ${k === 0 ? `<span class="relative z-10 text-[9.5px] font-semibold text-white truncate drop-shadow">${clip.name}</span>` : ''}
               </div>
             `;
@@ -4916,14 +4925,27 @@
               if (!reg || reg.type !== 'video' || !reg.el) return;
               activeVideoIds.add(clip.mediaId);
               const targetT = Math.max(0, (state.currentTime - clip.start) * (clip.speed || 1));
-              if (targetT < (reg.el.duration || 999)) {
-                if (reg.el.paused) {
-                  try { reg.el.currentTime = targetT; } catch (_e) {}
-                  reg.el.play().catch(() => {});
-                } else if (Math.abs(reg.el.currentTime - targetT) > 0.28) {
-                  try { reg.el.currentTime = targetT; } catch (_e) {}
+              const video = reg.el;
+              const clipChanged = reg._nexusPlaybackClipId !== clip.id;
+              if (targetT < (video.duration || 999)) {
+                try { video.playbackRate = Math.max(0.25, Math.min(4, Number(clip.speed) || 1)); } catch (_e) {}
+                if (clipChanged) {
+                  reg._nexusPlaybackClipId = clip.id;
+                  reg._nexusLastSyncAt = now;
+                  try { video.currentTime = Math.min(targetT, Math.max(0, (video.duration || targetT + 0.1) - 0.04)); } catch (_e) {}
+                  video.play().catch(() => {});
+                } else if (video.paused) {
+                  try { video.currentTime = targetT; } catch (_e) {}
+                  video.play().catch(() => {});
+                } else if (video.readyState >= 2 && Math.abs(video.currentTime - targetT) > 0.85 && now - (reg._nexusLastSyncAt || 0) > 1100) {
+                  // Correct only major drift occasionally. Re-seeking on every
+                  // small frame-time difference causes decoder stalls/black frames.
+                  reg._nexusLastSyncAt = now;
+                  try { video.currentTime = targetT; } catch (_e) {}
                 }
-              } else if (!reg.el.paused) reg.el.pause();
+              } else if (!video.paused) {
+                video.pause();
+              }
             });
           mediaRegistry.forEach((reg, id) => {
             if (!reg || reg.type !== 'video' || !reg.el) return;
@@ -4940,7 +4962,11 @@
               }
               return;
             }
-            if (!activeVideoIds.has(id) && !reg.el.paused) reg.el.pause();
+            if (!activeVideoIds.has(id)) {
+              if (!reg.el.paused) reg.el.pause();
+              reg._nexusPlaybackClipId = null;
+              reg._nexusLastSyncAt = 0;
+            }
           });
 
           AudioEngine.syncAtTime(state.currentTime, true);
