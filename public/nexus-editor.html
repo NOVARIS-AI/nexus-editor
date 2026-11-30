@@ -834,26 +834,12 @@
           if (index >= times.length) { finish(); return; }
           const timestamp = times[index];
           let settled = false;
-          const capture = () => {
+          let seekTimeout = null;
+          const advance = () => {
             if (settled) return;
             settled = true;
-            thumbVideo.removeEventListener('seeked', capture);
-            try {
-              if (thumbVideo.readyState >= 2 && thumbVideo.videoWidth > 0 && thumbVideo.videoHeight > 0) {
-                const width = 180;
-                const height = Math.max(72, Math.min(220, Math.round(width * thumbVideo.videoHeight / thumbVideo.videoWidth)));
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d', { alpha: false });
-                if (ctx) {
-                  ctx.drawImage(thumbVideo, 0, 0, width, height);
-                  thumbnails[index] = canvas.toDataURL('image/jpeg', 0.78);
-                }
-              }
-            } catch (error) {
-              console.warn('NEXUS filmstrip frame skipped:', error);
-            }
+            if (seekTimeout) clearTimeout(seekTimeout);
+            thumbVideo.removeEventListener('seeked', onSeeked);
             index++;
             if (index % 3 === 0 || index >= times.length) {
               entry.thumbnails = [...thumbnails];
@@ -861,13 +847,40 @@
             }
             next();
           };
-          if (Math.abs((Number(thumbVideo.currentTime) || 0) - timestamp) < 0.035 && thumbVideo.readyState >= 2) {
+          const capture = () => {
+            if (settled) return;
+            if (thumbVideo.seeking || thumbVideo.readyState < 2 || !thumbVideo.videoWidth || !thumbVideo.videoHeight) {
+              advance();
+              return;
+            }
+            try {
+              const width = 180;
+              const height = Math.max(72, Math.min(220, Math.round(width * thumbVideo.videoHeight / thumbVideo.videoWidth)));
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d', { alpha: false });
+              if (ctx) {
+                ctx.drawImage(thumbVideo, 0, 0, width, height);
+                thumbnails[index] = canvas.toDataURL('image/jpeg', 0.78);
+              }
+            } catch (error) {
+              console.warn('NEXUS filmstrip frame skipped:', error);
+            }
+            advance();
+          };
+          const onSeeked = () => {
+            // Let the decoder present the newly-seeked frame before sampling it.
+            requestAnimationFrame(() => requestAnimationFrame(capture));
+          };
+          if (Math.abs((Number(thumbVideo.currentTime) || 0) - timestamp) < 0.035 && thumbVideo.readyState >= 2 && !thumbVideo.seeking) {
             capture();
           } else {
-            thumbVideo.addEventListener('seeked', capture, { once: true });
+            thumbVideo.addEventListener('seeked', onSeeked, { once: true });
             try { thumbVideo.currentTime = timestamp; }
-            catch (_error) { index++; next(); return; }
-            setTimeout(capture, 1800);
+            catch (_error) { advance(); return; }
+            // A timeout may skip a slow frame, but must never capture the previous frame.
+            seekTimeout = setTimeout(advance, 2600);
           }
         };
         next();
