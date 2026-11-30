@@ -53,18 +53,72 @@ export default async function handler(req, res, workerEnv = {}) {
     const requestUrl = new URL(req.url, "https://nexus.local");
     if (requestUrl.searchParams.get("catalog") === "audio") {
       const query = String(requestUrl.searchParams.get("q") || "instrumental background music").trim().slice(0, 120);
-      try {
-        const upstreamUrl = "https://api.openverse.org/v1/audio/?q=" + encodeURIComponent(query) + "&license_type=commercial&page_size=30&mature=false";
-        const upstream = await fetch(upstreamUrl, {
-          headers: { Accept: "application/json" },
+      const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+      const commonsAudio = async () => {
+        const params = new URLSearchParams({
+          action: "query", format: "json", generator: "search",
+          gsrsearch: "filetype:audio " + query, gsrnamespace: "6", gsrlimit: "24",
+          prop: "imageinfo", iiprop: "url|mime|size|extmetadata",
+          iiextmetadatafilter: "Artist|LicenseShortName|LicenseUrl|ImageDescription|ObjectName|AttributionRequired"
+        });
+        const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params.toString(), {
+          headers: { Accept: "application/json", "User-Agent": "NEXUS-Editor/1.0 (audio catalogue)" },
           signal: AbortSignal.timeout(12_000)
         });
-        if (!upstream.ok) return json(res, 502, { error: "The open audio catalogue is temporarily unavailable." });
+        if (!response.ok) throw new Error("Wikimedia Commons audio search failed (" + response.status + ")");
+        const data = await response.json();
+        const pages = Object.values(data?.query?.pages || {});
+        return pages.flatMap((page) => {
+          const info = page.imageinfo?.[0];
+          if (!info?.url || !String(info.mime || "").startsWith("audio/")) return [];
+          const meta = info.extmetadata || {};
+          const license = cleanHtml(meta.LicenseShortName?.value || "");
+          const normalized = license.toLowerCase();
+          // Keep only licences that permit commercial reuse; exclude NC and ND works.
+          const allowed = /(^|\\b)(cc0|public domain|cc by(?:-sa)?(?:\\s|$)|cc-by(?:-sa)?)(\\b|$)/i.test(normalized);
+          if (!allowed || /non.?commercial|\\bnd\\b|no derivatives/i.test(normalized)) return [];
+          const creator = cleanHtml(meta.Artist?.value || "Wikimedia Commons contributor");
+          const title = cleanHtml(meta.ObjectName?.value || page.title.replace(/^File:/, "").replace(/\\.[^.]+$/, "").replace(/[_]+/g, " "));
+          const descriptionUrl = "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_"));
+          return [{
+            id: "commons_" + page.pageid, title, creator, category: "Audio",
+            duration: 60000, url: info.url, foreign_landing_url: descriptionUrl,
+            license, license_url: cleanHtml(meta.LicenseUrl?.value || descriptionUrl),
+            provider: "Wikimedia Commons",
+            attribution: cleanHtml(meta.AttributionRequired?.value || "") ? creator + " — " + license : creator + " — " + license
+          }];
+        });
+      };
+      let openverseResults = [];
+      let openverseError = "";
+      try {
+        const upstreamUrl = "https://api.openverse.org/v1/audio/?q=" + encodeURIComponent(query) + "&license_type=commercial&page_size=20&mature=false";
+        const upstream = await fetch(upstreamUrl, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(10_000)
+        });
+        if (!upstream.ok) throw new Error("Openverse returned " + upstream.status);
         const data = await upstream.json();
+        openverseResults = Array.isArray(data.results) ? data.results : [];
+      } catch (error) {
+        openverseError = String(error?.message || "Openverse unavailable");
+      }
+      if (openverseResults.length) {
         res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=900");
-        return json(res, 200, { results: Array.isArray(data.results) ? data.results : [] });
-      } catch {
-        return json(res, 502, { error: "The open audio catalogue could not be reached. Please retry." });
+        return json(res, 200, { results: openverseResults, providers: ["Openverse"], fallbackUsed: false });
+      }
+      try {
+        const fallbackResults = await commonsAudio();
+        res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=900");
+        return json(res, 200, {
+          results: fallbackResults,
+          providers: ["Wikimedia Commons"],
+          fallbackUsed: true,
+          notice: fallbackResults.length ? "Openverse is unavailable; showing Wikimedia Commons audio instead." : "Neither provider returned matching audio.",
+          upstream: openverseError ? "Openverse unavailable" : "Openverse returned no matching tracks"
+        });
+      } catch (error) {
+        return json(res, 502, { error: "Both audio providers are unavailable. Openverse: " + (openverseError || "no matching tracks") + "; Wikimedia Commons: " + String(error?.message || "unavailable") });
       }
     }
     if (workerEnv?.AI?.run) return json(res, 200, { ok: true, provider: "cloudflare-workers-ai", service: "nexus-studio-app", mode: "native-workers-ai-binding", capabilities: ["text", "image"] });
