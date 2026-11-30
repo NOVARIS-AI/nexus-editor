@@ -54,7 +54,7 @@
     input[type="range"].nexus-slider {
       -webkit-appearance: none;
       appearance: none;
-      height: 4px;
+      height: 8px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
       outline: none;
@@ -62,18 +62,18 @@
     input[type="range"].nexus-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 15px;
-      height: 15px;
+      width: 21px;
+      height: 21px;
       border-radius: 999px;
-      background: #00F0FF;
+      background: linear-gradient(145deg, #ffffff, #00F0FF);
       border: 2px solid #0B0D10;
       cursor: pointer;
     }
     input[type="range"].nexus-slider::-moz-range-thumb {
-      width: 15px;
-      height: 15px;
+      width: 21px;
+      height: 21px;
       border-radius: 999px;
-      background: #00F0FF;
+      background: linear-gradient(145deg, #ffffff, #00F0FF);
       border: 2px solid #0B0D10;
       cursor: pointer;
     }
@@ -3419,7 +3419,9 @@
     }
 
     // TOOL MODES
-    const IMMERSIVE_TOOLS = new Set(['AI Editor', 'Filters', 'Effects', 'Stickers', 'Text', 'Adjust', 'Audio', 'Keyframes', 'Mask']);
+    // CapCut-style contextual workspaces: tools render their own controls in the lower editing area.
+    // Speed and Captions were previously omitted, so tapping them silently closed the tool UI.
+    const IMMERSIVE_TOOLS = new Set(['AI Editor', 'Filters', 'Effects', 'Stickers', 'Text', 'Adjust', 'Audio', 'Keyframes', 'Mask', 'Speed', 'Captions']);
     const COMPACT_FOOTER_TOOLS = new Set(['Edit', 'Overlay', 'Format']);
 
     function restoreAiDraftPreviewIfNeeded() {
