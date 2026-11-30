@@ -24,6 +24,27 @@ const allowRequest = (key, task, now = Date.now()) => {
 export default async function handler(req, res, workerEnv = {}) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Vary", "Origin");
+  const origin = String(req.headers.origin || "");
+  let requestOrigin = "";
+  try { requestOrigin = new URL(req.url).origin; } catch { /* The origin is checked below. */ }
+  const allowedOrigin = origin && (
+    origin === requestOrigin ||
+    origin === process.env.NEXUS_APP_ORIGIN ||
+    origin === "capacitor://localhost" ||
+    origin === "http://localhost" ||
+    origin === "https://localhost"
+  );
+  if (allowedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Max-Age", "86400");
+  }
+  if (req.method === "OPTIONS") {
+    if (!allowedOrigin) return json(res, 403, { error: "This app origin is not allowed." });
+    return res.status(204).end();
+  }
+  if (origin && !allowedOrigin) return json(res, 403, { error: "This app origin is not allowed." });
   const base = workerBase(process.env.NEXUS_WORKER_URL || "");
   const token = process.env.NEXUS_WORKER_TOKEN || "";
   if (req.method === "GET") {
@@ -37,12 +58,6 @@ export default async function handler(req, res, workerEnv = {}) {
   }
   if (req.method !== "POST") return json(res, 405, { error: "Use GET for health or POST for generation." });
   if (!workerEnv?.AI?.run && (!base || !token)) return json(res, 503, { error: "The NEXUS Cloudflare Workers AI binding is unavailable and no secured fallback worker is configured." });
-  const origin = req.headers.origin;
-  const allowedOrigin = process.env.NEXUS_APP_ORIGIN;
-  let requestOrigin = "";
-  try { requestOrigin = new URL(req.url).origin; } catch { /* The route still validates the task and provider below. */ }
-  if (origin && origin !== requestOrigin && (!allowedOrigin || origin !== allowedOrigin)) return json(res, 403, { error: "This app origin is not allowed." });
-
   // Validate the task before applying task-specific rate limits.
   // The previous order referenced task before declaration and threw a ReferenceError.
   const { task = "text", prompt } = req.body || {};
