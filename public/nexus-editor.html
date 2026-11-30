@@ -324,6 +324,7 @@
           <div class="flex items-center gap-1 shrink-0">
             <button id="btnClipSplit" type="button" class="px-2 py-0.5 rounded bg-[#202737] hover:bg-[#2A3347] text-white font-medium">Split</button>
             <button id="btnClipSpeed" type="button" class="px-2 py-0.5 rounded bg-[#202737] hover:bg-[#2A3347] text-white font-medium">Speed <span id="clipSpeedLabel" class="font-mono text-[#00F0FF]">1x</span></button>
+            <button id="btnClipFreeze" type="button" class="px-2 py-0.5 rounded bg-[#202737] text-white font-medium">Freeze Frame</button>
             <button id="btnClipDuplicate" type="button" class="px-2 py-0.5 rounded bg-[#202737] hover:bg-[#2A3347] text-white font-medium">Duplicate</button>
             <button id="btnClipDelete" type="button" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-medium">Delete</button>
           </div>
@@ -1015,6 +1016,7 @@
 
     // The visible timeline end is the last real media/overlay/audio edge.
     // state.duration is a project fallback and can be stale after clips are trimmed.
+    function getClipSourceTime(clip,elapsed){const d=Math.max(.001,clip.end-clip.start),p=(clip.speedCurve||[{x:0,speed:clip.speed||1},{x:1,speed:clip.speed||1}]).slice().sort((a,b)=>a.x-b.x);let area=0,x=Math.max(0,Math.min(1,elapsed/d));for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],lo=a.x,hi=Math.min(b.x,x);if(hi<=lo)continue;const m=(b.speed-a.speed)/Math.max(.0001,b.x-a.x);area+=(a.speed+m*(lo-a.x)+a.speed+m*(hi-a.x))*.5*(hi-lo)*d;if(x<=b.x)break;}const dur=mediaRegistry.get(clip.mediaId)?.el?.duration||area;return clip.reverse?Math.max(0,dur-area):area;}
     function getPlaybackEndTime() {
       const contentEnd = getMediaTotalDuration();
       return contentEnd > 0 ? contentEnd : Math.max(0, Number(state.duration) || 0);
@@ -2236,7 +2238,7 @@
             drawCover(ctx, reg.el, w, h);
           } else if (clip.mediaType === 'video' && reg.el) {
             const video = reg.el;
-            const targetVidTime = Math.max(0, (t - clip.start) * (clip.speed || 1));
+            const targetVidTime = getClipSourceTime(clip,t-clip.start);
             if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
               if (!state.isPlaying && targetVidTime < (video.duration || 999)) {
                 const requestedTime = Number.isFinite(reg._nexusRequestedTime) ? reg._nexusRequestedTime : null;
@@ -3932,8 +3934,9 @@
             </div>
             <div class="rounded-xl bg-[#181C26] border border-white/10 p-3 space-y-2">
               <p class="text-xs font-bold">Speed curve</p>
-              <p class="text-[10px] text-gray-400">Variable speed curves need time-remapping support. This clip currently uses constant speed.</p>
-              <div class="grid grid-cols-3 gap-2 text-center text-[10px]"><div class="rounded-lg bg-black/20 p-2">0.5x<br/><span class="text-gray-500">Slow</span></div><div class="rounded-lg bg-black/20 p-2">1x<br/><span class="text-gray-500">Normal</span></div><div class="rounded-lg bg-black/20 p-2">2x<br/><span class="text-gray-500">Fast</span></div></div>
+              <p class="text-[10px] text-gray-400">Variable time-remapping curves:</p>
+              <div class="grid grid-cols-2 gap-2"><button data-speed-curve="ease-in" class="rounded-lg bg-white/5 border border-white/10 p-2 text-[10px] text-white">EASE-IN</button><button data-speed-curve="ease-out" class="rounded-lg bg-white/5 border border-white/10 p-2 text-[10px] text-white">EASE-OUT</button><button data-speed-curve="montage" class="rounded-lg bg-white/5 border border-white/10 p-2 text-[10px] text-white">MONTAGE</button><button data-speed-curve="bullet" class="rounded-lg bg-white/5 border border-white/10 p-2 text-[10px] text-white">BULLET</button></div>
+              <label class="flex items-center justify-between rounded-lg bg-black/20 p-2 text-[10px]"><span>Reverse clip</span><input id="clipReverseToggle" type="checkbox" '+(clip?.reverse?'checked':'')+' class="accent-cyan-400 w-4 h-4"/></label>
             </div>
             ${clip ? '' : '<p class="text-xs text-amber-300">Select a clip on the timeline to change its speed.</p>'}
           </div>`;
@@ -3948,6 +3951,8 @@
         body.querySelector('#clipSpeedRange')?.addEventListener('input',e=>{ if(!clip)return; clip.speed=Math.max(0.1,Math.min(4,Number(e.target.value))); body.querySelector('#speedValue').textContent=clip.speed.toFixed(2)+'x'; renderSelectionBars(); renderCanvasFrame(); });
         body.querySelector('#clipSpeedRange')?.addEventListener('change',e=>{ if(clip){pushHistory(); clip.speed=Number(e.target.value); renderTimeline(); }});
         body.querySelectorAll('[data-speed]').forEach(btn=>btn.addEventListener('click',()=>applySpeed(btn.dataset.speed)));
+        body.querySelectorAll('[data-speed-curve]').forEach(btn=>btn.addEventListener('click',()=>{if(!clip)return;pushHistory();const curves={'ease-in':[{x:0,speed:.25},{x:.4,speed:1},{x:1,speed:2}],'ease-out':[{x:0,speed:2},{x:.6,speed:1},{x:1,speed:.25}],montage:[{x:0,speed:.5},{x:.25,speed:2.5},{x:.55,speed:.65},{x:.8,speed:2.2},{x:1,speed:1}],bullet:[{x:0,speed:1},{x:.3,speed:.25},{x:.7,speed:.25},{x:1,speed:2.5}]};clip.speedCurve=curves[btn.dataset.speedCurve];clip.speed=1;renderCanvasFrame();renderTimeline();showToast('Speed curve applied');}));
+        body.querySelector('#clipReverseToggle')?.addEventListener('change',e=>{if(!clip)return;pushHistory();clip.reverse=e.target.checked;const r=mediaRegistry.get(clip.mediaId);if(r)r._nexusPlaybackClipId=null;renderCanvasFrame();renderTimeline();showToast(clip.reverse?'Reverse enabled':'Reverse disabled');});
       } else if (tool === 'Captions') {
         if (sub) sub.textContent = 'Auto captions • Manual subtitles • SRT';
         body.innerHTML = `
@@ -5196,10 +5201,11 @@
               const reg = mediaRegistry.get(clip.mediaId);
               if (!reg || reg.type !== 'video' || !reg.el) return;
               activeVideoIds.add(clip.mediaId);
-              const targetT = Math.max(0, (state.currentTime - clip.start) * (clip.speed || 1));
+              const targetT = getClipSourceTime(clip,state.currentTime-clip.start);
               const video = reg.el;
               const clipChanged = reg._nexusPlaybackClipId !== clip.id;
               if (targetT < (video.duration || 999)) {
+                if(clip.reverse){if(!video.paused)video.pause();if(clipChanged||now-(reg._nexusReverseSeekAt||0)>34){reg._nexusReverseSeekAt=now;reg._nexusPlaybackClipId=clip.id;if(Math.abs(video.currentTime-targetT)>.04){reg._nexusSeeking=true;try{video.currentTime=targetT;}catch(_e){reg._nexusSeeking=false;}}}}else{
                 try { video.playbackRate = Math.max(0.25, Math.min(4, Number(clip.speed) || 1)); } catch (_e) {}
                 if (clipChanged) {
                   reg._nexusPlaybackClipId = clip.id;
@@ -5224,6 +5230,7 @@
                   reg._nexusLastSyncAt = now;
                   reg._nexusSeeking = true;
                   try { video.currentTime = targetT; } catch (_e) { reg._nexusSeeking = false; }
+                }
                 }
               } else if (!video.paused) {
                 video.pause();
@@ -5430,6 +5437,7 @@
 
       // Clip bar buttons
       document.getElementById('btnClipSplit').addEventListener('click', splitClipAtPlayhead);
+      document.getElementById('btnClipFreeze')?.addEventListener('click',()=>{const clip=getSelectedClip(),v=clip?.mediaId?mediaRegistry.get(clip.mediaId)?.el:null;if(!v||v.readyState<2||!v.videoWidth){showToast('Select a loaded video frame');return;}try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);addOverlayItem('photo',{label:'Freeze Frame',mediaUrl:c.toDataURL('image/png'),mediaType:'image',start:state.currentTime,duration:2});showToast('Freeze frame added');}catch(e){showToast('Could not capture frame');}});
       document.getElementById('btnClipSpeed').addEventListener('click', () => {
         const clip = getSelectedClip();
         if (!clip) return;
