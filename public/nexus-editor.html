@@ -4132,11 +4132,11 @@
         const kfs = activeTarget && Array.isArray(activeTarget.item.keyframes) ? activeTarget.item.keyframes : [];
         const nearestKf = kfs.find((k) => Math.abs(k.t - state.currentTime) <= 0.25) || kfs[0] || null;
         const curPose = {
-          x: nearestKf ? nearestKf.x : (activeTarget ? (activeTarget.item.x ?? 50) : 50),
-          y: nearestKf ? nearestKf.y : (activeTarget ? (activeTarget.item.y ?? 50) : 50),
-          scale: nearestKf ? nearestKf.scale : (activeTarget ? (activeTarget.item.scale ?? 1) : 1),
-          rotation: nearestKf ? nearestKf.rotation : (activeTarget ? (activeTarget.item.rotation ?? 0) : 0),
-          opacity: nearestKf ? nearestKf.opacity : (activeTarget ? (activeTarget.item.opacity ?? 1) : 1),
+          x: nearestKf?.x ?? (activeTarget ? (activeTarget.item.x ?? 50) : 50),
+          y: nearestKf?.y ?? (activeTarget ? (activeTarget.item.y ?? 50) : 50),
+          scale: nearestKf?.scale ?? (activeTarget ? (activeTarget.item.scale ?? 1) : 1),
+          rotation: nearestKf?.rotation ?? (activeTarget ? (activeTarget.item.rotation ?? 0) : 0),
+          opacity: nearestKf?.opacity ?? (activeTarget ? (activeTarget.item.opacity ?? 1) : 1),
         };
 
         body.innerHTML = `
