@@ -2025,7 +2025,7 @@
               media.crossOrigin = 'anonymous';
               media.src = ov.mediaUrl;
             }
-            reg = { el: media, url: ov.mediaUrl, type: isVideo ? 'video' : 'image', overlayMedia: true };
+            reg = { el: media, url: ov.mediaUrl, type: isVideo ? 'video' : 'image', overlayMedia: true, overlayId: ov.id };
             mediaRegistry.set(cacheKey, reg);
           }
           if (reg.type === 'image' && reg.el && reg.el.complete && reg.el.naturalWidth > 0) {
@@ -4873,8 +4873,7 @@
           mediaRegistry.forEach((reg, id) => {
             if (!reg || reg.type !== 'video' || !reg.el) return;
             if (reg.overlayMedia) {
-              const overlayId = String(id).split('_')[1];
-              const overlay = state.overlays.find((item) => item.id === overlayId);
+              const overlay = state.overlays.find((item) => item.id === reg.overlayId);
               if (!overlay || state.currentTime < overlay.start || state.currentTime >= overlay.end) {
                 if (!reg.el.paused) reg.el.pause();
                 return;
