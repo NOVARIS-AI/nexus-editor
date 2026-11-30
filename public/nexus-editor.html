@@ -3030,13 +3030,26 @@
               ? (mediaEntry.type === 'image' ? mediaEntry.url : (mediaEntry.thumbnails && mediaEntry.thumbnails.length ? mediaEntry.thumbnails[Math.min(mediaEntry.thumbnails.length - 1, Math.floor(k * mediaEntry.thumbnails.length / segCount))] : ''))
               : '';
             segsHtml += `
-              <div class="flex-1 min-w-0 h-[42px] rounded-[2px] bg-[#10141D] border-r border-white/[0.10] overflow-hidden relative flex items-center">
+              <button type="button" data-filmstrip-frame="${k}" title="Select frame ${k + 1} of ${segCount} • tap to seek" class="filmstrip-frame flex-1 min-w-0 h-[42px] rounded-[2px] bg-[#10141D] border-r border-white/[0.10] overflow-hidden relative flex items-center p-0 focus:outline-none focus:ring-1 focus:ring-cyan-300">
                 ${thumbSrc ? `<img src="${thumbSrc}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-95 pointer-events-none" />` : (mediaEntry && mediaEntry.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center text-[9px] text-gray-500">VIDEO</span>' : '')}
                 ${k === 0 ? `<span class="relative z-10 text-[9.5px] font-semibold text-white truncate drop-shadow">${clip.name}</span>` : ''}
-              </div>
+              </button>
             `;
           }
           clipEl.innerHTML = `<div class="w-full h-full overflow-hidden flex items-center gap-1 rounded-md">${segsHtml}</div>`;
+          clipEl.querySelectorAll("[data-filmstrip-frame]").forEach((frameBtn) => {
+            frameBtn.addEventListener("click", (ev) => {
+              ev.preventDefault(); ev.stopPropagation();
+              const frameIndex = Number(frameBtn.dataset.filmstripFrame) || 0;
+              const frameCount = Math.max(1, clipEl.querySelectorAll("[data-filmstrip-frame]").length);
+              const seekTime = Math.max(clip.start, Math.min(clip.end, clip.start + ((frameIndex + 0.5) / frameCount) * (clip.end - clip.start)));
+              state.selectedClipId = clip.id; state.selectedOverlayId = null; state.selectedAudioClipId = null;
+              state.currentTime = seekTime; scrollEl.scrollLeft = Math.max(0, seekTime * pps);
+              updateTimeLabels(); renderSelectionBars(); renderCanvasFrame(); renderOverlayElements();
+              clipEl.querySelectorAll("[data-filmstrip-frame]").forEach(node => node.classList.remove("ring-2","ring-cyan-300"));
+              frameBtn.classList.add("ring-2","ring-cyan-300"); showToast("Filmstrip frame selected");
+            });
+          });
 
           if (state.settings.keyframes && Array.isArray(clip.keyframes) && clip.keyframes.length) {
             clip.keyframes.forEach((kf, kIdx) => {
