@@ -2062,63 +2062,60 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      const activeIdx = state.clips.findIndex((c) => t >= c.start && t <= c.end);
-      const activeClip = activeIdx >= 0 ? state.clips[activeIdx] : null;
-
-      let transMode = 'None';
-      let transProgress = 1;
-      const transWindow = 0.45;
-      if (activeIdx > 0) {
-        const prevClip = state.clips[activeIdx - 1];
-        if (prevClip && prevClip.transition && prevClip.transition !== 'None' && t >= activeClip.start && t <= activeClip.start + transWindow) {
-          transMode = prevClip.transition;
-          transProgress = Math.max(0, Math.min(1, (t - activeClip.start) / transWindow));
-        }
-      }
-
-      const clipPose = activeClip ? getEvaluatedClipPose(activeClip, t) : createDefaultClipPose();
+      const activeClips = state.clips
+        .filter((clip) => t >= clip.start && t < clip.end)
+        .sort((a, b) => (a.trackIndex || 0) - (b.trackIndex || 0) || a.start - b.start);
 
       ctx.save();
       ctx.filter = activeFilter ? `${activeFilter.css} ${adjustCss}` : adjustCss;
 
-      let tx = ((clipPose.x - 50) / 100) * w;
-      let ty = ((clipPose.y - 50) / 100) * h;
-      let tScale = clipPose.scale || 1;
-      let tRot = ((clipPose.rotation || 0) * Math.PI) / 180;
-      ctx.globalAlpha = Math.max(0, Math.min(1, clipPose.opacity ?? 1));
+      if (activeClips.length) {
+        activeClips.forEach((clip, clipIndex) => {
+          const reg = clip.mediaId ? mediaRegistry.get(clip.mediaId) : null;
+          if (!reg || !reg.el) return;
+          const pose = getEvaluatedClipPose(clip, t);
+          let tx = ((pose.x - 50) / 100) * w;
+          let ty = ((pose.y - 50) / 100) * h;
+          let scale = pose.scale || 1;
+          const rotation = ((pose.rotation || 0) * Math.PI) / 180;
+          let alpha = Math.max(0, Math.min(1, pose.opacity ?? 1));
 
-      if (transMode === 'Dissolve') {
-        ctx.globalAlpha *= 0.25 + 0.75 * transProgress;
-      } else if (transMode === 'Slide L') {
-        tx += (1 - transProgress) * w;
-      } else if (transMode === 'Slide R') {
-        tx -= (1 - transProgress) * w;
-      } else if (transMode === 'Zoom') {
-        tScale *= 1.28 - 0.28 * transProgress;
-        ctx.globalAlpha *= 0.45 + 0.55 * transProgress;
-      }
-
-      if (tx !== 0 || ty !== 0 || tScale !== 1 || tRot !== 0) {
-        ctx.translate(w / 2 + tx, h / 2 + ty);
-        ctx.rotate(tRot);
-        ctx.scale(tScale, tScale);
-        ctx.translate(-w / 2, -h / 2);
-      }
-
-      if (activeClip && activeClip.mediaId && mediaRegistry.has(activeClip.mediaId)) {
-        const reg = mediaRegistry.get(activeClip.mediaId);
-        if (activeClip.mediaType === 'image' && reg.el.complete && reg.el.naturalWidth > 0) {
-          drawCover(ctx, reg.el, w, h);
-        } else if (activeClip.mediaType === 'video' && reg.el.readyState >= 2 && reg.el.videoWidth > 0) {
-          const targetVidTime = Math.max(0, (t - activeClip.start) * (activeClip.speed || 1));
-          if (!state.isPlaying && Math.abs(reg.el.currentTime - targetVidTime) > 0.06 && targetVidTime < (reg.el.duration || 999)) {
-            try { reg.el.currentTime = targetVidTime; } catch (_e) {}
+          // The incoming clip owns the transition setting of the previous
+          // clip. Apply the transition only during a real overlap.
+          const previous = activeClips[clipIndex - 1];
+          if (previous && previous.transition && previous.transition !== 'None') {
+            const span = Math.max(0.08, Math.min(1.5, Number(previous.transitionDuration) || 0.45));
+            const progress = Math.max(0, Math.min(1, (t - clip.start + span) / span));
+            if (previous.transition === 'Dissolve') alpha *= progress;
+            else if (previous.transition === 'Slide L') tx += (1 - progress) * w;
+            else if (previous.transition === 'Slide R') tx -= (1 - progress) * w;
+            else if (previous.transition === 'Zoom') { scale *= 1.28 - 0.28 * progress; alpha *= 0.45 + 0.55 * progress; }
           }
-          try { drawCover(ctx, reg.el, w, h); } catch (_error) { drawPlaceholderGrid(ctx, w, h, t, strengthFactor); }
-        } else {
-          drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
-        }
-      } else if (state.clips.length > 0) {
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (tx !== 0 || ty !== 0 || scale !== 1 || rotation !== 0) {
+            ctx.translate(w / 2 + tx, h / 2 + ty);
+            ctx.rotate(rotation);
+            ctx.scale(scale, scale);
+            ctx.translate(-w / 2, -h / 2);
+          }
+
+          if (clip.mediaType === 'image' && reg.el.complete && reg.el.naturalWidth > 0) {
+            drawCover(ctx, reg.el, w, h);
+          } else if (clip.mediaType === 'video' && reg.el.readyState >= 2 && reg.el.videoWidth > 0) {
+            const targetVidTime = Math.max(0, (t - clip.start) * (clip.speed || 1));
+            if (!state.isPlaying && Math.abs(reg.el.currentTime - targetVidTime) > 0.06 && targetVidTime < (reg.el.duration || 999)) {
+              try { reg.el.currentTime = targetVidTime; } catch (_e) {}
+            }
+            if (state.isPlaying && reg.el.paused && targetVidTime < (reg.el.duration || 999)) {
+              try { reg.el.currentTime = targetVidTime; reg.el.play().catch(() => {}); } catch (_e) {}
+            }
+            try { drawCover(ctx, reg.el, w, h); } catch (_error) { drawPlaceholderGrid(ctx, w, h, t, strengthFactor); }
+          }
+          ctx.restore();
+        });
+      } else if (state.clips.length > 0 && !state.overlays.some((overlay) => t >= overlay.start && t < overlay.end)) {
         drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
       }
 
