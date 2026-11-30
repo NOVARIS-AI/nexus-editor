@@ -659,7 +659,7 @@
       effect: { id: 0, intensity: 75, speed: 1, cat: 'All', search: '' },
       adjust: { brightness: 0, contrast: 0, saturation: 0, exposure: 0, temperature: 0, vignette: 0, sharpen: 0 },
       sticker: { cat: 'All', search: '' },
-      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteSongs: [], remoteSounds: [], remoteLoading: false, remoteLoadingMore: false, remoteLoaded: false, remoteLoadError: '', remoteLoadAttempted: false, remoteQuery: '', remoteSongsPage: 1, remoteSoundsPage: 1, remoteSongsHasMore: true, remoteSoundsHasMore: true, favorites: JSON.parse(localStorage.getItem('nexus_audio_favorites_v1') || '[]') },
+      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteSongs: [], remoteSounds: [], remoteLoading: false, remoteLoadingMore: false, remoteLoaded: false, remoteLoadError: '', remoteLoadAttempted: false, remoteQuery: '', remoteSongsPage: 1, remoteSoundsPage: 1, remoteSongsHasMore: true, remoteSoundsHasMore: true, remoteSongsQuery: 'instrumental background music', remoteSoundsQuery: 'sound effects transition impact', favorites: JSON.parse(localStorage.getItem('nexus_audio_favorites_v1') || '[]') },
       settings: { snap: true, keyframes: true, sfx: true, ripple: true, zoom: 1 },
       timelineMarkers: [],
       trackControls: {
@@ -1251,7 +1251,7 @@
       const status=document.getElementById('audioLoadMoreStatus');
       if(status)status.textContent='Loading more audio from all providers…';
       try{
-        const query=lib.remoteQuery||(songsTab?'instrumental background music':'sound effects transition impact');
+        const query=songsTab?(lib.remoteSongsQuery||'instrumental background music'):(lib.remoteSoundsQuery||'sound effects transition impact');
         const result=await fetchOpenverseItems(query,nextPage);
         if(requestId!==audioCatalogRequestSeq)return;
         const seen=new Set(list.map(x=>x.url||x.id));
@@ -1264,6 +1264,7 @@
     }
     async function searchOpenverseAudio(query){
       const lib=state.audioLib,songsTab=lib.tab==='Songs',requestId=++audioCatalogRequestSeq;
+      if(songsTab)lib.remoteSongsQuery=query;else lib.remoteSoundsQuery=query;
       lib.remoteLoading=true;lib.remoteLoadingMore=false;lib.remoteLoadError='';lib.remoteQuery=query;
       if(songsTab){lib.remoteSongs=[];lib.remoteSongsPage=1;lib.remoteSongsHasMore=true;}
       else{lib.remoteSounds=[];lib.remoteSoundsPage=1;lib.remoteSoundsHasMore=true;}
@@ -4451,7 +4452,7 @@
           });
         }
       } else if (tool === 'Audio') {
-        if (sub) sub.textContent = '20 Songs • 20 FX';
+        if (sub) sub.textContent = '5 live catalogues • loads as you scroll';
         const isSongs = state.audioLib.tab === 'Songs';
         const q = state.audioLib.search.trim().toLowerCase();
         const selAudio = getSelectedAudioClip();
@@ -4522,6 +4523,10 @@
             </div>
 
             <div class="flex items-center gap-2"><button id="btnOpenverseSearch" type="button" class="flex-1 rounded-xl border border-cyan-400/30 bg-cyan-400/10 text-cyan-200 py-2 text-[10px] font-bold">Search open-licensed music &amp; SFX</button><span class="text-[9px] text-gray-500">Commercial-use filter</span></div>
+            <div class="rounded-xl border border-pink-400/20 bg-gradient-to-r from-pink-500/10 to-violet-500/10 p-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0"><div class="text-[10px] font-bold text-pink-200">TikTok trend discovery</div><div class="text-[9px] text-gray-400">Check current sounds and trend ideas from TikTok's official Creative Center</div></div>
+              <a href="https://ads.tiktok.com/business/creativecenter" target="_blank" rel="noopener" class="shrink-0 rounded-lg bg-pink-400/15 border border-pink-300/20 px-2.5 py-1.5 text-[9px] font-bold text-pink-100">Explore trends ↗</a>
+            </div>
             <div class="grid grid-cols-3 gap-2">
               <button id="audioTabMusic" class="rounded-xl overflow-hidden text-left bg-gradient-to-br from-cyan-600/40 to-blue-950 border border-cyan-300/20 p-2.5"><i data-lucide="disc-3" class="w-6 h-6 text-cyan-200"></i><span class="block text-[10px] font-bold mt-1">Music</span><span class="text-[8px] text-gray-400">Tracks & beats</span></button>
               <button id="audioTabFx" class="rounded-xl overflow-hidden text-left bg-gradient-to-br from-fuchsia-600/35 to-purple-950 border border-fuchsia-300/20 p-2.5"><i data-lucide="audio-waveform" class="w-6 h-6 text-fuchsia-200"></i><span class="block text-[10px] font-bold mt-1">Sound FX</span><span class="text-[8px] text-gray-400">Effects library</span></button>
