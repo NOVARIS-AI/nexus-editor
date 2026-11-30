@@ -10,7 +10,7 @@ export function getFilmstripFrameCount(durationSeconds: number, performanceTier:
   return Math.max(12, Math.min(limit, Math.ceil(safeDuration * 0.75)));
 }
 
-async function extractNativeVideoFilmstripFrames(file: File, sourceStart: number, sourceEnd: number, count: number): Promise<string[]> {
+export async function extractNativeVideoFilmstripFrames(file: File, sourceStart: number, sourceEnd: number, count: number): Promise<string[]> {
   const video = document.createElement("video");
   const objectUrl = URL.createObjectURL(file);
   video.muted = true;
