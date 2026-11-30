@@ -955,10 +955,17 @@
         el.addEventListener('seeking', () => { entry._nexusSeeking = true; });
         el.addEventListener('seeked', () => {
           entry._nexusSeeking = false;
+          entry._nexusRequestedTime = null;
+          repaintMediaViews();
+        });
+        el.addEventListener('loadeddata', () => {
+          entry._nexusSeeking = false;
+          entry._nexusRequestedTime = null;
           repaintMediaViews();
         });
         el.addEventListener('error', () => {
           entry._nexusSeeking = false;
+          entry._nexusRequestedTime = null;
           showToast('Could not decode this video. Try MP4 H.264 or WebM.');
         });
       } else {
@@ -2220,9 +2227,21 @@
             const video = reg.el;
             const targetVidTime = Math.max(0, (t - clip.start) * (clip.speed || 1));
             if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-              if (!state.isPlaying && Math.abs(video.currentTime - targetVidTime) > 0.06 && targetVidTime < (video.duration || 999)) {
-                reg._nexusSeeking = true;
-                try { video.currentTime = targetVidTime; } catch (_e) { reg._nexusSeeking = false; }
+              if (!state.isPlaying && targetVidTime < (video.duration || 999)) {
+                const requestedTime = Number.isFinite(reg._nexusRequestedTime) ? reg._nexusRequestedTime : null;
+                const requestIsCurrent = requestedTime !== null && Math.abs(requestedTime - targetVidTime) <= 0.08;
+                if (Math.abs(video.currentTime - targetVidTime) > 0.06 && !requestIsCurrent) {
+                  // While Android WebView is decoding a seek, currentTime may
+                  // still report the old frame. Do not re-issue the same seek
+                  // on every repaint or the decoder can remain black forever.
+                  reg._nexusRequestedTime = targetVidTime;
+                  reg._nexusSeeking = true;
+                  try { video.currentTime = targetVidTime; }
+                  catch (_e) { reg._nexusSeeking = false; reg._nexusRequestedTime = null; }
+                } else if (!video.seeking && Math.abs(video.currentTime - targetVidTime) <= 0.06) {
+                  reg._nexusSeeking = false;
+                  reg._nexusRequestedTime = null;
+                }
               }
               if (state.isPlaying && video.paused && targetVidTime < (video.duration || 999)) {
                 try { video.currentTime = targetVidTime; video.play().catch(() => {}); } catch (_e) {}
