@@ -4148,73 +4148,153 @@
       }, 18);
     }
 
-    function submitAiFloatingInstruction(rawPrompt) {
+    async function requestBackendAiEditPlan(prompt) {
+      const projectContext = {
+        projectName: state.projectName,
+        durationSeconds: state.duration,
+        currentTimeSeconds: state.currentTime,
+        videoClipCount: state.clips.length,
+        overlayCount: state.overlays.length,
+        audioTrackCount: AudioEngine.getAllAudioClips().length,
+        clips: state.clips.slice(0, 16).map(function(clip) {
+          return { name: String(clip.name || "Clip").slice(0, 80), start: Number(clip.start) || 0, end: Number(clip.end) || 0, speed: Number(clip.speed) || 1, transition: String(clip.transition || "None") };
+        })
+      };
+      const promptForModel = [
+        "You are NEXUS Editor's AI editing director. Create a practical edit plan for the user's existing project.",
+        "Return valid JSON only: {\"summary\":\"short explanation\",\"steps\":[{\"type\":\"filter|effect|adjust|cuts|transitions|overlay_title|overlay_caption|overlay_sticker|audio_bed|audio_fx\",\"title\":\"short action title\",\"detail\":\"what it changes\",\"payload\":{}}]}.",
+        "Use only supplied catalogs and supported step types. Do not invent media, assets, songs, sound effects, analysis, or clip contents. You receive project metadata, not video pixels or audio samples; never claim to have watched or heard the project.",
+        "Only include changes relevant to the instruction. Prefer up to 4 steps. For filter use payload.filterName exactly from filters and intensity 0-100. For effect use payload.effectName exactly from effects and intensity 0-100 plus speed 0.2-3. For adjust use numeric brightness, contrast, saturation, exposure, temperature, vignette and/or sharpen between -100 and 100. For cuts use clipCount 2-6 and transitionModes from Dissolve, Slide L, Zoom, Slide R; only if actual clips exist. For transitions use transition from Dissolve, Slide L, Zoom, Slide R. For title, caption or sticker use content, label, dur, startOffset, x and y (percentages 0-100); text layers may also use font, color and bg. For audio_bed choose songTitle exactly from songs. For audio_fx choose soundTitle exactly from sounds. Never invent a catalog item.",
+        "User instruction: " + prompt,
+        "Project context: " + JSON.stringify(projectContext),
+        "Available filters: " + JSON.stringify(FILTERS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
+        "Available effects: " + JSON.stringify(EFFECTS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
+        "Available songs: " + JSON.stringify(AUDIO_SONGS.map(function(item) { return { title: item.title, category: item.cat, bpm: item.bpm, duration: item.dur }; })),
+        "Available sound effects: " + JSON.stringify(AUDIO_SOUNDS.map(function(item) { return { title: item.title, category: item.cat, duration: item.dur, mode: item.mode }; }))
+      ].join("\n");
+      const response = await fetch("/api/nexus-worker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ task: "text", prompt: promptForModel }),
+        signal: AbortSignal.timeout(60000)
+      });
+      const data = await response.json().catch(function() { return {}; });
+      if (!response.ok) throw new Error(data.error || "NEXUS AI service is unavailable. No project changes were made.");
+      if (typeof data.response !== "string" || !data.response.trim()) throw new Error("NEXUS AI returned an empty edit plan. No project changes were made.");
+      const raw = data.response.trim();
+      const jsonStart = raw.indexOf("{");
+      const jsonEnd = raw.lastIndexOf("}");
+      if (jsonStart < 0 || jsonEnd <= jsonStart) throw new Error("NEXUS AI returned an unreadable plan. No project changes were made.");
+      let result;
+      try { result = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)); }
+      catch (_error) { throw new Error("NEXUS AI returned invalid plan data. No project changes were made."); }
+      if (!result || !Array.isArray(result.steps)) throw new Error("NEXUS AI did not return an editable plan. No project changes were made.");
+
+      const clamp = function(value, min, max, fallback) {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+      };
+      const validTransitions = ["Dissolve", "Slide L", "Zoom", "Slide R"];
+      const steps = [];
+      result.steps.slice(0, 8).forEach(function(item, index) {
+        const type = String(item && item.type || "");
+        const p = item && item.payload && typeof item.payload === "object" ? item.payload : {};
+        let payload = null;
+        if (type === "filter") {
+          const filterName = String(p.filterName || "").toLowerCase();
+          const found = FILTERS.find(function(entry) { return entry.name.toLowerCase() === filterName; }) || FILTERS.find(function(entry) { return entry.id === Number(p.filterId); });
+          if (found) payload = { filterId: found.id, intensity: clamp(p.intensity, 0, 100, 80) };
+        } else if (type === "effect") {
+          const effectName = String(p.effectName || "").toLowerCase();
+          const found = EFFECTS.find(function(entry) { return entry.name.toLowerCase() === effectName; }) || EFFECTS.find(function(entry) { return entry.id === Number(p.effectId); });
+          if (found) payload = { effectId: found.id, intensity: clamp(p.intensity, 0, 100, 60), speed: clamp(p.speed, 0.2, 3, 1) };
+        } else if (type === "adjust") {
+          const allowed = ["brightness", "contrast", "saturation", "exposure", "temperature", "vignette", "sharpen"];
+          payload = {};
+          allowed.forEach(function(key) { if (p[key] !== undefined && Number.isFinite(Number(p[key]))) payload[key] = clamp(p[key], -100, 100, 0); });
+          if (!Object.keys(payload).length) payload = null;
+        } else if (type === "cuts" && state.clips.length > 0) {
+          const modes = Array.isArray(p.transitionModes) ? p.transitionModes.filter(function(value) { return validTransitions.includes(value); }).slice(0, 4) : [];
+          payload = { clipCount: clamp(p.clipCount, 2, 6, Math.max(2, state.clips.length)), transitionModes: modes.length ? modes : ["Dissolve", "Zoom"] };
+        } else if (type === "transitions" && state.clips.length > 0) {
+          payload = { transition: validTransitions.includes(p.transition) ? p.transition : "Dissolve" };
+        } else if (["overlay_title", "overlay_caption", "overlay_sticker"].includes(type)) {
+          const content = String(p.content || "").trim().slice(0, 120);
+          if (content) payload = {
+            kind: type === "overlay_sticker" ? "sticker" : "text",
+            content: content,
+            label: String(p.label || (type === "overlay_sticker" ? "AI Sticker" : "AI Text")).slice(0, 60),
+            font: String(p.font || "Inter").slice(0, 40),
+            color: /^#[0-9a-f]{6}$/i.test(String(p.color || "")) ? p.color : "#FFFFFF",
+            bg: /^rgba?\([0-9.,%\s]+\)$/.test(String(p.bg || "")) ? p.bg : "rgba(0,0,0,0.65)",
+            startOffset: clamp(p.startOffset, 0, Math.max(0, state.duration - 1), 0),
+            dur: clamp(p.dur, 0.5, Math.max(0.5, state.duration), 3),
+            x: clamp(p.x, 0, 100, 50),
+            y: clamp(p.y, 0, 100, type === "overlay_caption" ? 82 : 24)
+          };
+        } else if (type === "audio_bed") {
+          const songTitle = String(p.songTitle || "").toLowerCase();
+          const song = AUDIO_SONGS.find(function(entry) { return entry.title.toLowerCase() === songTitle; });
+          if (song) payload = { title: song.title, cat: song.cat, dur: Math.min(state.duration, song.dur), notes: song.notes, bpm: song.bpm, isSong: true };
+        } else if (type === "audio_fx") {
+          const soundTitle = String(p.soundTitle || "").toLowerCase();
+          const sound = AUDIO_SOUNDS.find(function(entry) { return entry.title.toLowerCase() === soundTitle; });
+          if (sound) payload = { title: sound.title, cat: sound.cat, dur: sound.dur, mode: sound.mode, isSong: false };
+        }
+        if (payload) steps.push({
+          id: "backend_ai_step_" + (index + 1),
+          type: type,
+          title: String(item.title || "AI edit " + (index + 1)).slice(0, 90),
+          detail: String(item.detail || "").slice(0, 240),
+          enabled: true,
+          payload: payload
+        });
+      });
+      return { summary: String(result.summary || "Your editing plan is ready.").slice(0, 800), steps: steps };
+    }
+
+    async function submitAiFloatingInstruction(rawPrompt) {
       clearTimeout(aiSequenceTimer);
-      const prompt = (rawPrompt || '').trim();
+      const prompt = (rawPrompt || "").trim();
       if (!prompt) {
-        setAiOrbState('ERROR');
+        setAiOrbState("ERROR");
         typeAiResponse('Please type or speak an editing instruction first—for example, "Make this video cinematic" or "Make the colours warmer".');
-        aiSequenceTimer = setTimeout(() => setAiOrbState('IDLE'), 2200);
+        aiSequenceTimer = setTimeout(function() { setAiOrbState("IDLE"); }, 2200);
         return;
       }
-
       state.ai.prompt = prompt;
-      setAiOrbState('THINKING');
-      typeAiResponse(`Analyzing "${prompt}" across ${AIDirector.summarizeProject()}...`);
-
-      aiSequenceTimer = setTimeout(() => {
-        setAiOrbState('GENERATING');
-        state.ai.plan = AIDirector.buildPlan(prompt, state.ai.selectedCap);
-        const activeSteps = state.ai.plan.filter((s) => s.enabled);
-
-        if (state.ai.autoApplyOnPrompt && activeSteps.length > 0) {
+      setAiOrbState("THINKING");
+      typeAiResponse("NEXUS is connecting to its AI editing director and reviewing your project structure...");
+      try {
+        const result = await requestBackendAiEditPlan(prompt);
+        state.ai.plan = result.steps;
+        if (!state.ai.plan.length) {
+          setAiOrbState("RESPONDING");
+          typeAiResponse(result.summary + " I couldn't find a safe, supported timeline change for that request, so nothing was modified.");
+          return;
+        }
+        const activeSteps = state.ai.plan.filter(function(step) { return step.enabled; });
+        if (state.ai.autoApplyOnPrompt) {
+          setAiOrbState("GENERATING");
           const appliedCount = AIDirector.executeSteps(state.ai.plan, true);
           renderAll();
-          state.ai.history.unshift({
-            prompt,
-            summary: activeSteps.map((s) => s.title).join(', '),
-            appliedCount,
-          });
-          setAiOrbState('RESPONDING');
-          typeAiResponse(
-            `Applied ${appliedCount} edit(s) to your timeline: ${activeSteps.map((s) => s.title).join(' • ')}. Your original project history is saved so you can Undo or adjust manually anytime.`,
-            [
-              {
-                label: 'Undo Edit',
-                onClick: () => {
-                  document.getElementById('btnUndo').click();
-                  setAiOrbState('IDLE');
-                  typeAiResponse('Reverted the last AI edit. Ready for your next instruction.');
-                },
-              },
-              {
-                label: 'Regenerate',
-                onClick: () => submitAiFloatingInstruction(prompt),
-              },
-            ]
-          );
+          state.ai.history.unshift({ prompt: prompt, summary: result.summary, appliedCount: appliedCount });
+          setAiOrbState("RESPONDING");
+          typeAiResponse(result.summary + " Applied " + appliedCount + " edit(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Your original project history is saved so you can Undo.");
         } else {
-          setAiOrbState('RESPONDING');
-          typeAiResponse(
-            `Prepared ${activeSteps.length} step(s): ${activeSteps.map((s) => s.title).join(' • ')}. Tap Apply above to place them onto the timeline.`,
-            [
-              {
-                label: 'Apply Plan',
-                onClick: () => {
-                  const n = AIDirector.executeSteps(state.ai.plan, true);
-                  renderAll();
-                  setAiOrbState('IDLE');
-                  typeAiResponse(`Applied ${n} step(s) onto your NEXUS timeline.`);
-                },
-              },
-            ]
-          );
+          setAiOrbState("RESPONDING");
+          typeAiResponse(result.summary + " Prepared " + activeSteps.length + " editable step(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Review the plan, then tap Apply.");
         }
-
-        aiSequenceTimer = setTimeout(() => {
-          if (state.ai.orbState === 'RESPONDING') setAiOrbState('IDLE');
-        }, 4500);
-      }, 850);
+        aiSequenceTimer = setTimeout(function() {
+          if (state.ai.orbState === "RESPONDING") setAiOrbState("IDLE");
+        }, 5000);
+      } catch (error) {
+        setAiOrbState("ERROR");
+        typeAiResponse(error && error.message ? error.message : "NEXUS AI could not complete this request. No project changes were made.");
+        aiSequenceTimer = setTimeout(function() {
+          if (state.ai.orbState === "ERROR") setAiOrbState("IDLE");
+        }, 5000);
+      }
     }
 
     function makeDraggableWithinLayer(el, layerEl) {
@@ -4414,7 +4494,11 @@
 
       document.getElementById('aiActApplyPlan')?.addEventListener('click', () => {
         const curPrompt = input?.value.trim() || state.ai.prompt || 'Make this video cinematic';
-        state.ai.plan = AIDirector.buildPlan(curPrompt, state.ai.selectedCap);
+        if (!Array.isArray(state.ai.plan) || !state.ai.plan.length) {
+          setAiOrbState('ERROR');
+          typeAiResponse('Send an instruction first so NEXUS can prepare an AI editing plan.');
+          return;
+        }
         const count = AIDirector.executeSteps(state.ai.plan, true);
         renderAll();
         setAiOrbState('RESPONDING');
@@ -4506,6 +4590,10 @@
     // EVENT BINDINGS
     function bindEvents() {
       document.getElementById('btnBack').addEventListener('click', () => {
+        if (window.parent !== window) {
+          window.parent.postMessage({ type: 'nexus-editor:exit' }, window.location.origin);
+          return;
+        }
         if (!confirm('Start a fresh project and clear current edits?')) return;
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         undoStack.length = 0;
