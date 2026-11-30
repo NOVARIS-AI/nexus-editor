@@ -1152,6 +1152,8 @@
     ];
 
     let activePreviewTimer = null;
+    let nexusAudioRecorder = null;
+    let nexusAudioRecordChunks = [];
     function previewAudioItem(item, isSong) {
       clearInterval(activePreviewTimer);
       if (isSong && Array.isArray(item.notes) && item.notes.length) {
@@ -2435,7 +2437,7 @@
     function addOverlayItem(kind, opts = {}) {
       pushHistory();
       const maxTrack = state.overlays.reduce((m, o) => Math.max(m, o.trackIndex || 1), 0);
-      const start = Number(state.currentTime.toFixed(2));
+      const start = Number(Math.max(0, Number.isFinite(Number(opts.start)) ? Number(opts.start) : state.currentTime).toFixed(2));
       const end = Number(Math.min(state.duration, start + (opts.duration || 4)).toFixed(2));
       const ov = {
         id: nextId('ov'),
@@ -4303,6 +4305,16 @@
               </div>
             </div>
 
+            <div class="grid grid-cols-3 gap-2">
+              <button id="audioTabMusic" class="rounded-xl overflow-hidden text-left bg-gradient-to-br from-cyan-600/40 to-blue-950 border border-cyan-300/20 p-2.5"><i data-lucide="disc-3" class="w-6 h-6 text-cyan-200"></i><span class="block text-[10px] font-bold mt-1">Music</span><span class="text-[8px] text-gray-400">Tracks & beats</span></button>
+              <button id="audioTabFx" class="rounded-xl overflow-hidden text-left bg-gradient-to-br from-fuchsia-600/35 to-purple-950 border border-fuchsia-300/20 p-2.5"><i data-lucide="audio-waveform" class="w-6 h-6 text-fuchsia-200"></i><span class="block text-[10px] font-bold mt-1">Sound FX</span><span class="text-[8px] text-gray-400">Effects library</span></button>
+              <button id="audioTabRecord" class="rounded-xl overflow-hidden text-left bg-gradient-to-br from-emerald-600/35 to-teal-950 border border-emerald-300/20 p-2.5"><i data-lucide="mic" class="w-6 h-6 text-emerald-200"></i><span class="block text-[10px] font-bold mt-1">Record</span><span class="text-[8px] text-gray-400">Voiceover</span></button>
+            </div>
+            <div id="audioRecordPanel" class="hidden rounded-xl bg-[#181C26] border border-emerald-400/25 p-3 space-y-2">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold">Voice recording</span><span id="audioRecordStatus" class="text-[10px] text-emerald-300">Ready</span></div>
+              <p class="text-[10px] text-gray-400">Record a voiceover from your microphone and add it to the audio timeline.</p>
+              <div class="flex gap-2"><button id="btnAudioRecordStart" class="flex-1 rounded-lg bg-emerald-400 text-[#06130f] py-2 text-xs font-bold">● Record</button><button id="btnAudioRecordStop" class="rounded-lg bg-white/10 px-4 text-xs font-bold">Stop</button></div>
+            </div>
             <div id="audioCatsRow" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
             <div id="audioRowsList" class="space-y-1.5 pt-0.5"></div>
           </div>
@@ -4347,6 +4359,37 @@
         });
         body.querySelector('#btnPickAudio').addEventListener('click', () => {
           document.getElementById('audioFileInput').click();
+        });
+        body.querySelector('#audioTabMusic').addEventListener('click', () => { state.audioLib.tab = 'Songs'; state.audioLib.cat = 'All'; renderDrawerBody('Audio'); refreshIcons(); });
+        body.querySelector('#audioTabFx').addEventListener('click', () => { state.audioLib.tab = 'Sounds'; state.audioLib.cat = 'All'; renderDrawerBody('Audio'); refreshIcons(); });
+        body.querySelector('#audioTabRecord').addEventListener('click', () => { body.querySelector('#audioRecordPanel').classList.toggle('hidden'); });
+        body.querySelector('#btnAudioRecordStart').addEventListener('click', async () => {
+          const status = body.querySelector('#audioRecordStatus');
+          try {
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Audio recording is not supported in this browser.');
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            nexusAudioRecordChunks = [];
+            const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+            nexusAudioRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+            nexusAudioRecorder.ondataavailable = event => { if (event.data?.size) nexusAudioRecordChunks.push(event.data); };
+            nexusAudioRecorder.onstop = () => {
+              const blob = new Blob(nexusAudioRecordChunks, { type: nexusAudioRecorder.mimeType || 'audio/webm' });
+              stream.getTracks().forEach(track => track.stop());
+              if (!blob.size) { status.textContent = 'No audio captured'; return; }
+              const url = URL.createObjectURL(blob);
+              const title = 'Voiceover ' + new Date().toLocaleTimeString();
+              AudioEngine.addAudioClip({ title, cat: 'Recording', dur: Math.max(1, blob.size / 16000), fileUrl: url, isSong: false });
+              status.textContent = 'Added to timeline';
+              renderTimeline();
+              renderDrawerBody('Audio');
+              refreshIcons();
+            };
+            nexusAudioRecorder.start(250);
+            status.textContent = 'Recording…';
+          } catch (error) { status.textContent = error.message || 'Microphone permission denied'; }
+        });
+        body.querySelector('#btnAudioRecordStop').addEventListener('click', () => {
+          if (nexusAudioRecorder && nexusAudioRecorder.state !== 'inactive') nexusAudioRecorder.stop();
         });
         body.querySelector('#audioSearchInput').addEventListener('input', (e) => {
           state.audioLib.search = e.target.value;
