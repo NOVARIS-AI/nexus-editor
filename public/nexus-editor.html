@@ -1853,14 +1853,12 @@
         opacity: targetItem.opacity ?? 1,
       };
       const existingIdx = targetItem.keyframes.findIndex((k) => Math.abs(k.t - tRounded) <= 0.06);
+      const previous = existingIdx >= 0 ? targetItem.keyframes[existingIdx] : {};
       const entry = {
+        ...previous,
         t: tRounded,
-        easing: targetItem.keyframes[existingIdx >= 0 ? existingIdx : Math.max(0, targetItem.keyframes.length - 1)]?.easing || 'linear',
-        x: Number(pose.x),
-        y: Number(pose.y),
-        scale: Number(pose.scale),
-        rotation: Number(pose.rotation),
-        opacity: Number(pose.opacity),
+        easing: previous.easing || targetItem.keyframes[Math.max(0, targetItem.keyframes.length - 1)]?.easing || 'linear',
+        ...Object.fromEntries(Object.entries(pose).filter(([key, value]) => ['x','y','scale','rotation','opacity'].includes(key) && Number.isFinite(Number(value))).map(([key, value]) => [key, Number(value)])),
       };
       if (existingIdx >= 0) {
         targetItem.keyframes[existingIdx] = entry;
@@ -4223,34 +4221,22 @@
         }
 
         if (activeTarget) {
-          const syncPoseSliders = () => {
-            const x = Number(body.querySelector('#kfSliderX').value);
-            const y = Number(body.querySelector('#kfSliderY').value);
-            const scale = Number(body.querySelector('#kfSliderScale').value);
-            const rotation = Number(body.querySelector('#kfSliderRot').value);
-            const opacity = Number(body.querySelector('#kfSliderOp').value);
-
-            body.querySelector('#kfValX').textContent = `${x}%`;
-            body.querySelector('#kfValY').textContent = `${y}%`;
-            body.querySelector('#kfValScale').textContent = `${scale}x`;
-            body.querySelector('#kfValRot').textContent = `${rotation}°`;
-            body.querySelector('#kfValOp').textContent = `${Math.round(opacity * 100)}%`;
-
-            activeTarget.item.x = x;
-            activeTarget.item.y = y;
-            activeTarget.item.scale = scale;
-            activeTarget.item.rotation = rotation;
-            activeTarget.item.opacity = opacity;
-
-            upsertKeyframeAtTime(activeTarget.item, state.currentTime, { x, y, scale, rotation, opacity });
+          const syncPoseSliders = (property) => {
+            const controls = { x: '#kfSliderX', y: '#kfSliderY', scale: '#kfSliderScale', rotation: '#kfSliderRot', opacity: '#kfSliderOp' };
+            const labels = { x: '#kfValX', y: '#kfValY', scale: '#kfValScale', rotation: '#kfValRot', opacity: '#kfValOp' };
+            const value = Number(body.querySelector(controls[property]).value);
+            const suffix = property === 'x' || property === 'y' ? '%' : property === 'scale' ? 'x' : property === 'rotation' ? '°' : '%';
+            body.querySelector(labels[property]).textContent = property === 'opacity' ? Math.round(value * 100) + suffix : value + suffix;
+            activeTarget.item[property] = value;
+            upsertKeyframeAtTime(activeTarget.item, state.currentTime, { [property]: value });
             renderCanvasFrame();
             renderOverlayElements();
             renderTimeline();
           };
 
-          ['#kfSliderX', '#kfSliderY', '#kfSliderScale', '#kfSliderRot', '#kfSliderOp'].forEach((sel) => {
+          [['#kfSliderX','x'], ['#kfSliderY','y'], ['#kfSliderScale','scale'], ['#kfSliderRot','rotation'], ['#kfSliderOp','opacity']].forEach(([sel, property]) => {
             const el = body.querySelector(sel);
-            if (el) el.addEventListener('input', syncPoseSliders);
+            if (el) el.addEventListener('input', () => syncPoseSliders(property));
           });
 
           const easingSelect = body.querySelector('#kfEasingSelect');
