@@ -477,6 +477,10 @@
         <i data-lucide="music" class="w-4 h-4"></i>
         <span class="text-[9.5px] font-medium">Audio</span>
       </button>
+      <button data-tool="Captions" type="button" class="dock-btn min-w-[58px] h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-gray-300 hover:text-white hover:bg-white/[0.05] shrink-0">
+        <i data-lucide="captions" class="w-4 h-4"></i>
+        <span class="text-[9.5px] font-medium">Captions</span>
+      </button>
       <button data-tool="Text" type="button" class="dock-btn min-w-[52px] h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-gray-300 hover:text-white hover:bg-white/[0.05] shrink-0">
         <i data-lucide="type" class="w-4 h-4"></i>
         <span class="text-[9.5px] font-medium">Text</span>
@@ -645,6 +649,7 @@
       overlays: [],
       audio: { name: '', url: '', volume: 85, muted: false },
       audioClips: [],
+      captions: [],
       filter: { id: 0, intensity: 80, cat: 'All', search: '' },
       effect: { id: 0, intensity: 75, speed: 1, cat: 'All', search: '' },
       adjust: { brightness: 0, contrast: 0, saturation: 0, exposure: 0, temperature: 0, vignette: 0, sharpen: 0 },
@@ -3891,6 +3896,105 @@
           state.sticker.search = e.target.value;
           renderDrawerBody('Stickers');
           refreshIcons();
+        });
+      } else if (tool === 'Captions') {
+        if (sub) sub.textContent = 'Auto captions • Manual subtitles • SRT';
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/20 to-blue-900/40 p-3 text-center">
+                <i data-lucide="audio-lines" class="w-6 h-6 mx-auto text-cyan-300"></i><p class="text-[10px] font-bold mt-2">Auto</p><p class="text-[8px] text-gray-400">Speech to text</p>
+              </div>
+              <div class="rounded-xl border border-violet-400/25 bg-gradient-to-br from-violet-500/20 to-purple-900/40 p-3 text-center">
+                <i data-lucide="type" class="w-6 h-6 mx-auto text-violet-300"></i><p class="text-[10px] font-bold mt-2">Manual</p><p class="text-[8px] text-gray-400">Write captions</p>
+              </div>
+              <div class="rounded-xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/20 to-teal-900/40 p-3 text-center">
+                <i data-lucide="file-up" class="w-6 h-6 mx-auto text-emerald-300"></i><p class="text-[10px] font-bold mt-2">Import</p><p class="text-[8px] text-gray-400">SRT subtitles</p>
+              </div>
+            </div>
+            <div class="rounded-xl bg-[#181C26] border border-white/10 p-3 space-y-2">
+              <p class="text-xs font-bold text-white">Generate captions from speech</p>
+              <p class="text-[10px] text-gray-400">Uses your device's speech recognition when supported. Keep the editor open while it listens.</p>
+              <div class="flex gap-2">
+                <button id="btnCaptionStart" class="flex-1 rounded-lg bg-[#00F0FF] text-[#071014] font-bold text-[11px] py-2">Start recognition</button>
+                <button id="btnCaptionStop" class="rounded-lg bg-white/10 text-white px-3 text-[11px]">Stop</button>
+              </div>
+              <p id="captionStatus" class="text-[10px] text-cyan-300">Ready</p>
+            </div>
+            <div class="rounded-xl bg-[#181C26] border border-white/10 p-3 space-y-2">
+              <p class="text-xs font-bold">Create a caption manually</p>
+              <textarea id="captionManualText" rows="2" placeholder="Type your subtitle..." class="w-full rounded-lg bg-[#0E1117] border border-white/10 p-2 text-xs text-white"></textarea>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="captionStartTime" type="number" min="0" step="0.1" value="${state.currentTime.toFixed(1)}" class="rounded-lg bg-[#0E1117] border border-white/10 p-2 text-xs text-white" placeholder="Start (s)">
+                <input id="captionDuration" type="number" min="0.5" max="30" step="0.1" value="3" class="rounded-lg bg-[#0E1117] border border-white/10 p-2 text-xs text-white" placeholder="Duration">
+              </div>
+              <button id="btnCaptionAdd" class="w-full rounded-lg bg-white/10 border border-white/10 py-2 text-xs font-bold">Add caption to timeline</button>
+              <label class="block text-[10px] text-gray-300">Import .srt file<input id="captionSrtFile" type="file" accept=".srt,text/plain" class="block w-full mt-1 text-[10px]"></label>
+            </div>
+            <div class="space-y-1"><p class="text-xs font-bold">Caption segments (${state.captions.length})</p><div id="captionSegments" class="space-y-1"></div></div>
+          </div>`;
+        const addCaption = (textValue, start, duration) => {
+          const clean = String(textValue || '').trim();
+          if (!clean) return;
+          const safeStart = Math.max(0, Number(start) || 0);
+          const safeDuration = Math.max(0.5, Math.min(30, Number(duration) || 3));
+          addOverlayItem('text', { label: 'Caption', content: clean, start: safeStart, duration: safeDuration, font: 'Inter', color: '#FFFFFF', bg: 'rgba(0,0,0,0.72)', y: 84, x: 50 });
+          const created = state.overlays[state.overlays.length - 1];
+          if (created) created.isCaption = true;
+          state.captions.push({ id: created?.id || nextId('caption'), text: clean, start: safeStart, end: safeStart + safeDuration });
+          renderAll();
+          renderDrawerBody('Captions');
+          refreshIcons();
+        };
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        const startBtn = body.querySelector('#btnCaptionStart');
+        const status = body.querySelector('#captionStatus');
+        if (!Recognition) {
+          startBtn.disabled = true;
+          startBtn.textContent = 'Not supported on this device';
+          status.textContent = 'Use Manual or import an SRT file instead.';
+        } else {
+          recognition = new Recognition();
+          recognition.continuous = true;
+          recognition.interimResults = false;
+          recognition.lang = navigator.language || 'en-US';
+          recognition.onstart = () => status.textContent = 'Listening…';
+          recognition.onerror = (event) => status.textContent = 'Recognition: ' + event.error;
+          recognition.onend = () => status.textContent = 'Recognition stopped';
+          recognition.onresult = (event) => {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              if (!event.results[i].isFinal) continue;
+              const words = event.results[i][0].transcript.trim();
+              if (words) addCaption(words, state.currentTime, 3);
+            }
+          };
+          startBtn.addEventListener('click', () => { try { recognition.start(); } catch (error) { status.textContent = 'Already listening'; } });
+          body.querySelector('#btnCaptionStop').addEventListener('click', () => recognition.stop());
+        }
+        body.querySelector('#btnCaptionAdd').addEventListener('click', () => addCaption(body.querySelector('#captionManualText').value, body.querySelector('#captionStartTime').value, body.querySelector('#captionDuration').value));
+        body.querySelector('#captionSrtFile').addEventListener('change', async (event) => {
+          const file = event.target.files?.[0]; if (!file) return;
+          const raw = await file.text();
+          const blocks = raw.replace(/\r/g, '').split(/\n\n+/);
+          const parseTime = (value) => { const m = value.match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? Number(m[1])*3600+Number(m[2])*60+Number(m[3])+Number('0.'+m[4]) : 0; };
+          let imported = 0;
+          blocks.forEach((block) => {
+            const lines = block.split('\n').map(x => x.trim()).filter(Boolean);
+            const timeLine = lines.find(x => x.includes('-->')); if (!timeLine) return;
+            const [a,b] = timeLine.split('-->').map(x => x.trim());
+            const textLine = lines.slice(lines.indexOf(timeLine)+1).join(' ').replace(/<[^>]*>/g,'').trim();
+            if (textLine) { addCaption(textLine, parseTime(a), Math.max(0.5, parseTime(b)-parseTime(a))); imported++; }
+          });
+          status.textContent = imported + ' subtitle segments imported';
+        });
+        const segmentList = body.querySelector('#captionSegments');
+        state.captions.forEach((caption) => {
+          const row = document.createElement('div'); row.className = 'rounded-lg bg-[#181C26] p-2 flex items-center gap-2 text-[10px]';
+          row.innerHTML = '<span class="text-cyan-300 font-mono">' + caption.start.toFixed(1) + 's</span><span class="flex-1 truncate"></span><button class="text-rose-300">Remove</button>';
+          row.querySelector('span.flex-1').textContent = caption.text;
+          row.querySelector('button').addEventListener('click', () => { state.overlays = state.overlays.filter(o => o.id !== caption.id); state.captions = state.captions.filter(x => x.id !== caption.id); renderAll(); renderDrawerBody('Captions'); });
+          segmentList.appendChild(row);
         });
       } else if (tool === 'Text') {
         if (sub) sub.textContent = 'Captions & Styles';
