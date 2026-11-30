@@ -4234,6 +4234,26 @@ export default function App() {
   const filterItems = CREATIVE_FILTERS;
   const filteredTemplates = templates.filter(t => (templateCategory === "All" || t.type === templateCategory) && t.name.toLowerCase().includes(search.toLowerCase()));
 
+  useEffect(() => {
+    const handleExportedEditorMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.type !== "nexus-editor:exit") return;
+      setPage("home");
+    };
+    window.addEventListener("message", handleExportedEditorMessage);
+    return () => window.removeEventListener("message", handleExportedEditorMessage);
+  }, []);
+
+  if (page === "editor") {
+    return <div style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", background: "#0B0D10", zIndex: 9999 }}>
+      <iframe
+        title="NEXUS Editor"
+        src="/nexus-editor.html"
+        allow="microphone; autoplay; clipboard-read; clipboard-write"
+        style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#0B0D10" }}
+      />
+    </div>;
+  }
+
   return <div className={darkMode ? "nexus-shell" : "nexus-shell light"} data-theme={theme}>
     {workspaceSetupVisible && <WorkspaceSetup onComplete={finishWorkspaceSetup} onSkip={skipWorkspaceSetup}/> }
     <aside className="sidebar">
