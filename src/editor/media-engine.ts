@@ -19,7 +19,7 @@ async function extractNativeVideoFilmstripFrames(file: File, sourceStart: number
   video.setAttribute("playsinline", "");
   video.setAttribute("webkit-playsinline", "");
   video.src = objectUrl;
-  const frames: string[] = [];
+  const frames: string[] = Array.from({ length: count }, () => '');
   try {
     await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => reject(new Error("Native video metadata timed out")), 12000);
@@ -68,7 +68,7 @@ async function extractNativeVideoFilmstripFrames(file: File, sourceStart: number
         }
         const mean = total / samples;
         const variance = Math.max(0, totalSquared / samples - mean * mean);
-        if (mean > 4 || variance > 5) frames.push(canvas.toDataURL("image/jpeg", 0.74));
+        if (mean > 4 || variance > 5) frames[index] = canvas.toDataURL("image/jpeg", 0.74);
       } catch {
         // Skip only the failed timestamp; later frames may still decode.
       }
@@ -117,10 +117,12 @@ export async function extractVideoFilmstripFrames(
   const outputCanvas = document.createElement("canvas");
   const outputContext = outputCanvas.getContext("2d");
   if (!outputContext) throw new Error("Canvas rendering is unavailable");
-  const frames: string[] = [];
+  const frames: string[] = Array.from({ length: count }, () => '');
   let decodedNonBlackFrames = 0;
+  let frameIndex = 0;
 
   for await (const result of sink.canvasesAtTimestamps(timestamps)) {
+    const currentIndex = frameIndex++;
     if (!result?.canvas) continue;
     const source = result.canvas;
     const width = 112;
@@ -147,16 +149,18 @@ export async function extractVideoFilmstripFrames(
     } catch {
       // If pixel inspection is blocked, retain the decoded frame.
     }
-    if (looksDecoded) decodedNonBlackFrames++;
-    frames.push(outputCanvas.toDataURL("image/jpeg", 0.74));
-    if (frames.length % 8 === 0) onProgress?.([...frames]);
+    if (looksDecoded) {
+      decodedNonBlackFrames++;
+      frames[currentIndex] = outputCanvas.toDataURL("image/jpeg", 0.74);
+    }
+    if ((currentIndex + 1) % 8 === 0) onProgress?.([...frames]);
   }
 
   // If the decoder returned only black/empty canvases, retry with the browser's
   // native video decoder. This is especially important on Android WebView.
-  if (!frames.length || decodedNonBlackFrames === 0) {
+  if (decodedNonBlackFrames < count) {
     const nativeFrames = await extractNativeVideoFilmstripFrames(file, start - firstTimestamp, end - firstTimestamp, count);
-    if (nativeFrames.length) {
+    if (nativeFrames.some((frame) => Boolean(frame))) {
       onProgress?.([...nativeFrames]);
       return nativeFrames;
     }
