@@ -54,7 +54,7 @@ export default async function handler(req, res, workerEnv = {}) {
     if (requestUrl.searchParams.get("catalog") === "audio") {
       const query = String(requestUrl.searchParams.get("q") || "instrumental background music").trim().slice(0, 120);
       const page = Math.max(1, Math.min(30, Number(requestUrl.searchParams.get("page") || 1)));
-      const pageSize = 16;
+      const pageSize = 20;
       const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
       const normalizeOpenverse = (items, forcedProvider) => (Array.isArray(items) ? items : []).filter(x => x && x.url).map(x => ({
         id: "ov_" + x.id, title: x.title || "Untitled audio", creator: x.creator || "Unknown creator",
@@ -64,14 +64,23 @@ export default async function handler(req, res, workerEnv = {}) {
         provider: forcedProvider || x.provider || x.source || "Openverse", attribution: x.attribution || ""
       }));
       const openverseSearch = async (source) => {
-        const params = new URLSearchParams({ q: query, license_type: "commercial", page: String(page), page_size: String(pageSize), mature: "false" });
-        if (source) params.set("source", source);
-        const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), {
-          headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000)
-        });
-        if (!response.ok) throw new Error("Openverse " + (source || "catalogue") + " returned " + response.status);
-        const data = await response.json();
-        return { results: normalizeOpenverse(data.results, source === "freesound" ? "Freesound" : source === "jamendo" ? "Jamendo" : "Openverse"), hasMore: page < Number(data.page_count || 1) };
+        const sourceLabel = source === "freesound" ? "Freesound" : source === "jamendo" ? "Jamendo" : "Openverse";
+        const terms = [query, ...(query.toLowerCase().includes("sound") ? ["whoosh", "foley"] : ["background music", "instrumental"])].filter((v, i, all) => v && all.indexOf(v) === i);
+        let lastError = null;
+        for (const term of terms) {
+          try {
+            const params = new URLSearchParams({ q: term, license_type: "commercial", page: String(page), page_size: String(pageSize), mature: "false", filter_dead: "true" });
+            if (source) params.set("source", source);
+            const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), {
+              headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000)
+            });
+            if (!response.ok) throw new Error("Openverse " + sourceLabel + " returned " + response.status);
+            const data = await response.json();
+            const results = normalizeOpenverse(data.results, sourceLabel);
+            if (results.length || term === terms[terms.length - 1]) return { results, hasMore: page < Number(data.page_count || 1), searchedTerm: term };
+          } catch (error) { lastError = error; }
+        }
+        throw lastError || new Error(sourceLabel + " returned no results");
       };
       const commonsSearch = async () => {
         const params = new URLSearchParams({
