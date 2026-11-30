@@ -788,31 +788,92 @@
 
     // MEDIA REGISTRY
     const mediaRegistry = new Map();
-    function registerMediaFile(file) {
-      const id = nextId('media');
-      const url = URL.createObjectURL(file);
-      const isVideo = file.type.startsWith('video/');
-      const el = isVideo ? document.createElement('video') : new Image();
-      el.src = url;
-      el.muted = true;
-      el.playsInline = true;
-      el.preload = 'auto';
-      const entry = { id, url, el, type: isVideo ? 'video' : 'image', name: file.name, duration: 5 };
-      if (isVideo) {
+    function repaintMediaViews() {
+      renderCanvasFrame();
+      renderOverlayElements();
+      renderTimeline();
+    }
+
+    function captureVideoThumbnails(entry) {
+      const video = entry && entry.el;
+      if (!video || entry.type !== 'video' || !video.videoWidth || !video.videoHeight || entry._capturingThumbs) return;
+      entry._capturingThumbs = true;
+      const previous = Number(video.currentTime) || 0;
+      const wasPlaying = !video.paused;
+      const duration = Number(video.duration) || entry.duration || 5;
+      const times = [0.08, 0.5, 0.9].map((fraction) => Math.max(0, Math.min(Math.max(0, duration - 0.08), duration * fraction)));
+      const thumbnails = [];
+      const captureAt = (index) => {
+        if (index >= times.length) {
+          entry.thumbnails = thumbnails;
+          try { video.currentTime = previous; } catch (_error) {}
+          if (wasPlaying) video.play().catch(() => {});
+          entry._capturingThumbs = false;
+          repaintMediaViews();
+          return;
+        }
+        const capture = () => {
+          try {
+            const width = Math.min(320, video.videoWidth || 320);
+            const height = Math.max(1, Math.round(width * ((video.videoHeight || 180) / (video.videoWidth || 320))));
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) { ctx.drawImage(video, 0, 0, width, height); thumbnails.push(canvas.toDataURL('image/jpeg', 0.68)); }
+          } catch (_error) {}
+          captureAt(index + 1);
+        };
+        if (Math.abs((Number(video.currentTime) || 0) - times[index]) < 0.04 && video.readyState >= 2) capture();
+        else {
+          const onSeeked = () => { video.removeEventListener('seeked', onSeeked); capture(); };
+          video.addEventListener('seeked', onSeeked, { once: true });
+          try { video.currentTime = times[index]; } catch (_error) { video.removeEventListener('seeked', onSeeked); captureAt(index + 1); }
+        }
+      };
+      captureAt(0);
+    }
+
+    function attachMediaElementEvents(entry) {
+      if (!entry || !entry.el || entry._eventsAttached) return;
+      entry._eventsAttached = true;
+      const el = entry.el;
+      if (entry.type === 'video') {
+        el.muted = true;
+        el.defaultMuted = true;
+        el.playsInline = true;
+        el.preload = 'auto';
+        el.crossOrigin = 'anonymous';
         el.addEventListener('loadedmetadata', () => {
-          if (el.duration && isFinite(el.duration)) {
-            entry.duration = Math.max(1, Math.min(30, Number(el.duration.toFixed(1))));
-            state.clips.forEach((c) => {
-              if (c.mediaId === id) {
-                c.end = Number((c.start + entry.duration).toFixed(2));
-                state.duration = Math.max(state.duration, Math.ceil(c.end));
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            entry.duration = Math.max(0.5, Math.min(7200, Number(el.duration.toFixed(2))));
+            state.clips.forEach((clip) => {
+              if (clip.mediaId === entry.id) {
+                clip.end = Number((clip.start + entry.duration).toFixed(2));
+                state.duration = Math.max(state.duration, Math.ceil(clip.end));
               }
             });
             renderTimeline();
           }
         });
+        el.addEventListener('loadeddata', () => { repaintMediaViews(); captureVideoThumbnails(entry); }, { once: true });
+        el.addEventListener('seeked', repaintMediaViews);
+        el.addEventListener('error', () => showToast('Could not decode this video. Try MP4 H.264 or WebM.'));
+      } else {
+        el.addEventListener('load', repaintMediaViews, { once: true });
+        el.addEventListener('error', () => showToast('Could not load this image.'));
       }
+    }
+
+    function registerMediaFile(file) {
+      const id = nextId('media');
+      const url = URL.createObjectURL(file);
+      const isVideo = file.type.startsWith('video/');
+      const el = isVideo ? document.createElement('video') : new Image();
+      const entry = { id, url, el, type: isVideo ? 'video' : 'image', name: file.name, duration: 5, thumbnails: [] };
+      attachMediaElementEvents(entry);
       mediaRegistry.set(id, entry);
+      el.src = url;
+      if (isVideo) el.load();
       return entry;
     }
 
@@ -2008,14 +2069,14 @@
 
       if (activeClip && activeClip.mediaId && mediaRegistry.has(activeClip.mediaId)) {
         const reg = mediaRegistry.get(activeClip.mediaId);
-        if (activeClip.mediaType === 'image' && reg.el.complete) {
+        if (activeClip.mediaType === 'image' && reg.el.complete && reg.el.naturalWidth > 0) {
           drawCover(ctx, reg.el, w, h);
-        } else if (activeClip.mediaType === 'video' && reg.el.readyState >= 2) {
+        } else if (activeClip.mediaType === 'video' && reg.el.readyState >= 2 && reg.el.videoWidth > 0) {
           const targetVidTime = Math.max(0, (t - activeClip.start) * (activeClip.speed || 1));
-          if (!state.isPlaying && Math.abs(reg.el.currentTime - targetVidTime) > 0.08 && targetVidTime <= (reg.el.duration || 999)) {
+          if (!state.isPlaying && Math.abs(reg.el.currentTime - targetVidTime) > 0.06 && targetVidTime < (reg.el.duration || 999)) {
             try { reg.el.currentTime = targetVidTime; } catch (_e) {}
           }
-          drawCover(ctx, reg.el, w, h);
+          try { drawCover(ctx, reg.el, w, h); } catch (_error) { drawPlaceholderGrid(ctx, w, h, t, strengthFactor); }
         } else {
           drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
         }
@@ -2758,17 +2819,14 @@
 
           const segCount = Math.max(1, Math.min(8, Math.floor(width / 46)));
           let segsHtml = '';
-          let thumbSrc = '';
-          if (clip.mediaId && mediaRegistry.has(clip.mediaId)) {
-            const reg = mediaRegistry.get(clip.mediaId);
-            if (clip.mediaType === 'image' && reg.url) {
-              thumbSrc = reg.url;
-            }
-          }
+          const mediaEntry = clip.mediaId ? mediaRegistry.get(clip.mediaId) : null;
           for (let k = 0; k < segCount; k++) {
+            const thumbSrc = mediaEntry
+              ? (mediaEntry.type === 'image' ? mediaEntry.url : (mediaEntry.thumbnails && mediaEntry.thumbnails.length ? mediaEntry.thumbnails[Math.min(mediaEntry.thumbnails.length - 1, Math.floor(k * mediaEntry.thumbnails.length / segCount))] : ''))
+              : '';
             segsHtml += `
               <div class="flex-1 h-[38px] rounded-[5px] bg-[#10141D] border border-white/[0.06] overflow-hidden relative flex items-center px-1.5">
-                ${thumbSrc ? `<img src="${thumbSrc}" alt="" class="w-full h-full object-cover opacity-80 pointer-events-none" />` : ''}
+                ${thumbSrc ? `<img src="${thumbSrc}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-85 pointer-events-none" />` : (mediaEntry && mediaEntry.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center text-[9px] text-gray-500">VIDEO</span>' : '')}
                 ${k === 0 ? `<span class="relative z-10 text-[9.5px] font-semibold text-white truncate drop-shadow">${clip.name}</span>` : ''}
               </div>
             `;
@@ -4179,11 +4237,12 @@
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.url) continue;
           const isVideo = asset.type === "video", el = isVideo ? document.createElement("video") : new Image();
-          if (isVideo) { el.muted=true; el.playsInline=true; el.preload="auto"; }
+          const entry={id:asset.id,url:data.url,remoteUrl:data.url,cloudPath:asset.cloudPath,el,type:isVideo?"video":"image",name:asset.name||"Cloud media",duration:Number(asset.duration)||5,thumbnails:[]};
+          attachMediaElementEvents(entry);
+          mediaRegistry.set(asset.id,entry);
           el.src=data.url;
-          const entry={id:asset.id,url:data.url,remoteUrl:data.url,cloudPath:asset.cloudPath,el,type:isVideo?"video":"image",name:asset.name||"Cloud media",duration:Number(asset.duration)||5};
-          if (isVideo) el.addEventListener("loadedmetadata",()=>{if(Number.isFinite(el.duration)&&el.duration>0)entry.duration=Math.max(1,Math.min(30,Number(el.duration.toFixed(1))));renderTimeline();},{once:true});
-          mediaRegistry.set(asset.id,entry); restored=true;
+          if(isVideo) el.load();
+          restored=true;
         } catch(_error) {}
       }
       if(restored){renderAll();showToast("Cloud media restored");}
@@ -4234,6 +4293,7 @@
 
     async function requestBackendAiEditPlan(prompt) {
       const projectContext = {
+        visualFrameAnalysis: latestVideoAnalysis ? JSON.parse(latestVideoAnalysis) : null,
         projectName: state.projectName,
         durationSeconds: state.duration,
         currentTimeSeconds: state.currentTime,
@@ -4250,7 +4310,8 @@
         "Use only supplied catalogs and supported step types. Do not invent media, assets, songs, sound effects, analysis, or clip contents. You receive project metadata plus the verified sampled-frame observations supplied below when available. Use those visual observations only when present; never claim to have analysed audio.",
         "Only include changes relevant to the instruction. Prefer up to 4 steps. For filter use payload.filterName exactly from filters and intensity 0-100. For effect use payload.effectName exactly from effects and intensity 0-100 plus speed 0.2-3. For adjust use numeric brightness, contrast, saturation, exposure, temperature, vignette and/or sharpen between -100 and 100. For cuts use clipCount 2-6 and transitionModes from Dissolve, Slide L, Zoom, Slide R; only if actual clips exist. For transitions use transition from Dissolve, Slide L, Zoom, Slide R. For title, caption or sticker use content, label, dur, startOffset, x and y (percentages 0-100); text layers may also use font, color and bg. For audio_bed choose songTitle exactly from songs. For audio_fx choose soundTitle exactly from sounds. Never invent a catalog item.",
         "User instruction: " + prompt,
-        "Project context: " + JSON.stringify(projectContext),
+        "Project context including sampled visual frame observations (when available): " + JSON.stringify(projectContext),
+        "Use visualFrameAnalysis only as sampled visual evidence. Do not infer sound, continuous motion, exact edit points, or unseen content. If analysis is unavailable, work from metadata only.",
         "Verified visual analysis from sampled video frames (use only these observations; if absent, do not claim visual inspection): " + (latestVideoAnalysis || "No frame analysis available."),
         "Available filters: " + JSON.stringify(FILTERS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
         "Available effects: " + JSON.stringify(EFFECTS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
@@ -4655,10 +4716,14 @@
             const reg = mediaRegistry.get(activeClip.mediaId);
             if (reg.type === 'video' && reg.el) {
               const targetT = Math.max(0, (state.currentTime - activeClip.start) * (activeClip.speed || 1));
-              if (reg.el.paused && targetT < (reg.el.duration || 999)) {
-                try { reg.el.currentTime = targetT; } catch (_e) {}
-                reg.el.play().catch(() => {});
-              }
+              if (targetT < (reg.el.duration || 999)) {
+                if (reg.el.paused) {
+                  try { reg.el.currentTime = targetT; } catch (_e) {}
+                  reg.el.play().catch(() => {});
+                } else if (Math.abs(reg.el.currentTime - targetT) > 0.28) {
+                  try { reg.el.currentTime = targetT; } catch (_e) {}
+                }
+              } else if (!reg.el.paused) reg.el.pause();
             }
           }
 
