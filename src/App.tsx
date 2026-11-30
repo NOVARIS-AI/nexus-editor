@@ -161,7 +161,7 @@ import { CreativeEffectOverlay } from "./editor/CreativeEffectOverlay";
 import { NEXUS_EFFECT_CATALOG, NEXUS_OVERLAY_CATALOG, NEXUS_TRANSITION_CATALOG, NEXUS_CREATIVE_REFERENCE_QUERIES } from "./editor/creative-catalog";
 import { NEXUS_AUDIO_PRESETS, generateNexusAudio, type AudioPreset } from "./editor/audio-sfx";
 import { extractAudioTrackFromVideo } from "./editor/audio-extraction";
-import { extractVideoFilmstripFrames, extractAudioWaveformPeaks, getFilmstripFrameCount } from "./editor/media-engine";
+import { extractVideoFilmstripFrames, extractNativeVideoFilmstripFrames, extractAudioWaveformPeaks, getFilmstripFrameCount } from "./editor/media-engine";
 import { interpretCreativeCommand } from "./editor/creative-brain";
 import { detectReferenceWorkflow, buildReferenceContext, buildReferenceFusion } from "./editor/reference-workflow";
 import { understandDirectorPrompt } from "./editor/prompt-understander";
@@ -4246,12 +4246,27 @@ export default function App() {
       const requestId = String(event.data.requestId || "");
       const send = (payload: Record<string, unknown>) => source?.postMessage(payload, event.origin);
       try {
-        if (!(event.data.file instanceof Blob) || !requestId) throw new Error("The editor did not provide a readable video file.");
-        const file = new File([event.data.file], String(event.data.name || "nexus-video.mp4"), {
-          type: String(event.data.mimeType || event.data.file.type || "video/mp4")
+        const incoming = event.data.file;
+        // Blob/File values crossing an iframe boundary are not guaranteed to
+        // pass the parent's instanceof Blob check. Validate the Blob interface.
+        if (!requestId || !incoming || typeof incoming.arrayBuffer !== "function" || !Number.isFinite(Number(incoming.size))) {
+          throw new Error("The editor did not provide a readable video file.");
+        }
+        const file = new File([incoming], String(event.data.name || "nexus-video.mp4"), {
+          type: String(event.data.mimeType || incoming.type || "video/mp4")
         });
         const duration = Math.max(0.1, Math.min(7200, Number(event.data.duration) || 5));
-        const frames = await extractVideoFilmstripFrames(file, duration, 0, duration, undefined, "compact");
+        let frames: string[] = [];
+        try {
+          frames = await extractVideoFilmstripFrames(file, duration, 0, duration, undefined, "compact");
+        } catch (engineError) {
+          console.warn("NEXUS Mediabunny extraction failed; switching to native decoder:", engineError);
+          const count = getFilmstripFrameCount(duration, "compact");
+          frames = await extractNativeVideoFilmstripFrames(file, 0, duration, count);
+        }
+        if (!frames.some(frame => typeof frame === "string" && frame.startsWith("data:image/"))) {
+          throw new Error("Both video thumbnail decoders failed. The video may use an unsupported codec.");
+        }
         send({ type: "nexus-editor:filmstrip-result", requestId, frames });
       } catch (error) {
         send({ type: "nexus-editor:filmstrip-error", requestId, error: error instanceof Error ? error.message : "Video thumbnail extraction failed." });
