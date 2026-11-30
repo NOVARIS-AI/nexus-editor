@@ -1593,3 +1593,17 @@ body .nexus-text-overlay[contenteditable="true"]{
 @keyframes nexus-thumb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px) rotate(-3deg)}50%{transform:translateX(4px) rotate(3deg)}75%{transform:translateX(-2px)}}
 @keyframes nexus-thumb-swing{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
 @keyframes nexus-thumb-drift{0%,100%{transform:translateY(5px) translateX(-4px)}50%{transform:translateY(-5px) translateX(4px)}}
+
+
+@media(max-width:760px){
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-head .nexus-creative-cancel{
+    flex:0 0 auto!important;
+    min-height:32px!important;
+    padding:5px 12px!important;
+    border:1px solid rgba(255,255,255,.14)!important;
+    border-radius:999px!important;
+    background:rgba(255,255,255,.045)!important;
+    color:rgba(255,255,255,.82)!important;
+    font-size:12px!important;
+  }
+}
