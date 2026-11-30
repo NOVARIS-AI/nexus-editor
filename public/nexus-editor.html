@@ -967,7 +967,14 @@
       state.clips.forEach((c) => { maxT = Math.max(maxT, c.end || 0); });
       state.overlays.forEach((o) => { maxT = Math.max(maxT, o.end || 0); });
       AudioEngine.getAllAudioClips().forEach((ac) => { maxT = Math.max(maxT, ac.end || 0); });
-      return Math.max(1, Number(maxT.toFixed(1)));
+      return Math.max(0, maxT);
+    }
+
+    // The visible timeline end is the last real media/overlay/audio edge.
+    // state.duration is a project fallback and can be stale after clips are trimmed.
+    function getPlaybackEndTime() {
+      const contentEnd = getMediaTotalDuration();
+      return contentEnd > 0 ? contentEnd : Math.max(0, Number(state.duration) || 0);
     }
 
     function getAllTimelineKeyframes() {
@@ -2438,8 +2445,8 @@
       const mins = Math.floor(s / 60);
       const rem = s % 60;
       const whole = Math.floor(rem);
-      const tenths = Math.floor((rem - whole) * 10);
-      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+      const hundredths = Math.floor((rem - whole) * 100 + 1e-6);
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
     }
 
     function updateTimeLabels() {
@@ -2460,12 +2467,13 @@
 
     function applySnap(t) {
       if (!state.settings.snap) return t;
-      const points = [0, state.duration, state.currentTime, ...(state.timelineMarkers || [])];
+      const points = [0, getPlaybackEndTime(), ...(state.timelineMarkers || [])];
       state.clips.forEach((c) => { points.push(c.start, c.end); });
       state.overlays.forEach((o) => { points.push(o.start, o.end); });
       AudioEngine.getAllAudioClips().forEach((ac) => { points.push(ac.start, ac.end); });
+      const snapTolerance = Math.min(0.055, 2.5 / getPps());
       for (const p of points) {
-        if (Math.abs(t - p) < 0.14) return p;
+        if (Math.abs(t - p) <= snapTolerance) return p;
       }
       return t;
     }
@@ -2827,7 +2835,7 @@
       const halfViewport = viewportW / 2;
       const mediaDur = getMediaTotalDuration();
       const hasMedia = mediaDur > 0;
-      const totalSeconds = hasMedia ? Math.max(mediaDur, state.duration) : 0;
+      const totalSeconds = hasMedia ? mediaDur : 0;
       const trackSpanPx = totalSeconds * pps;
       const innerWidth = Math.round(viewportW + trackSpanPx);
 
@@ -4909,10 +4917,13 @@
     function playbackLoop(now) {
       if (state.isPlaying) {
         if (lastRafTime !== null) {
-          const dt = Math.min(0.1, (now - lastRafTime) / 1000);
-          state.currentTime += dt;
-          if (state.currentTime >= state.duration) {
-            state.currentTime = state.duration;
+          // Keep the playhead tied to elapsed wall-clock time. A 0.1s cap
+          // made playback progressively fall behind whenever frames were late.
+          const dt = Math.min(0.5, Math.max(0, (now - lastRafTime) / 1000));
+          const playbackEnd = getPlaybackEndTime();
+          state.currentTime = Math.min(playbackEnd, state.currentTime + dt);
+          if (state.currentTime >= playbackEnd - 0.0005) {
+            state.currentTime = playbackEnd;
             setPlaying(false);
           }
 
@@ -5249,10 +5260,10 @@
           function onMove(mEv) {
             const dx = mEv.clientX - startX;
             // Moving playhead left -> timeline scrolls right (video advances forward)
-            const nextScrollLeft = Math.max(0, Math.min(state.duration * getPps(), startScrollLeft - dx));
+            const nextScrollLeft = Math.max(0, Math.min(getPlaybackEndTime() * getPps(), startScrollLeft - dx));
             scrollEl.scrollLeft = nextScrollLeft;
             const rawT = nextScrollLeft / getPps();
-            state.currentTime = Number(applySnap(rawT).toFixed(2));
+            state.currentTime = Number(Math.max(0, Math.min(getPlaybackEndTime(), applySnap(rawT))).toFixed(3));
             updateTimeLabels();
             renderCanvasFrame();
             renderOverlayElements();
@@ -5270,8 +5281,9 @@
 
       scrollEl.addEventListener('scroll', () => {
         if (state.isPlaying) return;
-        const rawT = Math.max(0, Math.min(state.duration, scrollEl.scrollLeft / getPps()));
-        state.currentTime = Number(applySnap(rawT).toFixed(2));
+        const endTime = getPlaybackEndTime();
+        const rawT = Math.max(0, Math.min(endTime, scrollEl.scrollLeft / getPps()));
+        state.currentTime = Number(Math.max(0, Math.min(endTime, applySnap(rawT))).toFixed(3));
         updateTimeLabels();
         renderCanvasFrame();
         renderOverlayElements();
@@ -5298,7 +5310,7 @@
           state.timelineMarkers.sort((a, b) => a - b);
         }
         renderTimeline();
-        showToast(`Marker added @ ${mTime.toFixed(1)}s`);
+        showToast(`Marker added @ ${mTime.toFixed(2)}s`);
       });
 
       document.getElementById('btnTlZoomIn')?.addEventListener('click', () => {
