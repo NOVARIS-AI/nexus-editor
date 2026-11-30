@@ -1196,12 +1196,18 @@
 
     let audioCatalogRequestSeq=0;
     async function fetchOpenverseItems(query){
-      const u='https://api.openverse.org/v1/audio/?q='+encodeURIComponent(query)+'&license_type=commercial&page_size=30&mature=false';
-      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
+      // Use the same-origin Cloudflare API proxy rather than calling Openverse
+      // directly from the Android WebView, where cross-origin catalogue requests
+      // can fail even while the editor itself is online.
+      const apiUrl = location.protocol === 'capacitor:' || location.hostname === 'localhost'
+        ? 'https://nexus-studio-app.schoolershubit5.workers.dev/api/nexus-worker'
+        : '/api/nexus-worker';
+      const u=apiUrl+'?catalog=audio&q='+encodeURIComponent(query);
+      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
       try{
         const r=await fetch(u,{headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});
-        if(!r.ok)throw new Error('Openverse HTTP '+r.status);
-        const d=await r.json();
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(d.error||'Audio catalogue request failed ('+r.status+')');
         return (d.results||[]).filter(x=>x&&x.url).map(x=>({id:'ov_'+x.id,title:x.title||'Untitled audio',artist:x.creator||'Unknown creator',cat:(x.genres&&x.genres[0])||x.category||'Audio',dur:Math.max(1,Math.round((x.duration||60000)/1000)),url:x.url,thumbnail:x.thumbnail||'',landingUrl:x.foreign_landing_url||'',license:x.license||'unknown',licenseVersion:x.license_version||'',licenseUrl:x.license_url||'',provider:x.provider||'Openverse',attribution:x.attribution||''}));
       }finally{clearTimeout(timeout);}
     }
