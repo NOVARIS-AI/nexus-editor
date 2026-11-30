@@ -46,7 +46,7 @@ async function analyse(request,env){
   const observations=[];
   try{
     for(const frame of frames){
-      if(typeof frame.dataUrl!=="string"||!/^data:image\\/(jpeg|png|webp);base64,/i.test(frame.dataUrl)||frame.dataUrl.length>1800000)continue;
+      if(typeof frame.dataUrl!=="string"||!/^data:image\/(jpeg|png|webp);base64,/i.test(frame.dataUrl)||frame.dataUrl.length>1800000)continue;
       const timestamp=Math.max(0,Math.min(7200,Number(frame.timestamp)||0));
       const result=await env.AI.run(model,{prompt:"Describe only visible evidence in this video frame at "+timestamp.toFixed(2)+" seconds: scene setting, visible objects/actions, shot/framing, lighting, colour palette, and legible on-screen text. Do not identify real people or infer sensitive traits. Do not infer audio. Be concise and state uncertainty.",image:frame.dataUrl,temperature:0.2,max_tokens:260});
       const response=String(result?.response||result?.output_text||"").trim();
