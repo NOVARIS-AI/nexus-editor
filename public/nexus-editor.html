@@ -2112,13 +2112,30 @@
         .filter((clip) => t >= clip.start && t < clip.end)
         .sort((a, b) => (a.trackIndex || 0) - (b.trackIndex || 0) || a.start - b.start);
 
+      // Main-track clips are sequential edits, not stacked background layers.
+      // Keep only the newest clip visible unless an actual transition overlaps
+      // it with the preceding clip.
+      let visibleClips = activeClips.length ? [activeClips[activeClips.length - 1]] : [];
+      if (activeClips.length > 1) {
+        const current = activeClips[activeClips.length - 1];
+        const previous = activeClips[activeClips.length - 2];
+        const hasTransitionOverlap = previous.transition && previous.transition !== 'None'
+          && current.start < previous.end
+          && t < Math.min(previous.end, current.start + Math.max(0.08, Math.min(1.5, Number(previous.transitionDuration) || 0.45)));
+        if (hasTransitionOverlap) visibleClips = [previous, current];
+      }
+
       ctx.save();
       ctx.filter = activeFilter ? `${activeFilter.css} ${adjustCss}` : adjustCss;
 
-      if (activeClips.length) {
-        activeClips.forEach((clip, clipIndex) => {
+      if (visibleClips.length) {
+        visibleClips.forEach((clip, clipIndex) => {
           const reg = clip.mediaId ? mediaRegistry.get(clip.mediaId) : null;
-          if (!reg || !reg.el) return;
+          if (!reg || !reg.el) {
+            // Do not leave an earlier clip visible as a misleading background
+            // when the clip at the playhead has not restored its media yet.
+            return;
+          }
           const pose = getEvaluatedClipPose(clip, t);
           let tx = ((pose.x - 50) / 100) * w;
           let ty = ((pose.y - 50) / 100) * h;
@@ -2171,8 +2188,8 @@
                 drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
               }
             } else {
-              // Wait for the first decodable frame instead of treating normal
-              // metadata/loading states as a fatal renderer failure.
+              // The current clip is loading. Keep the preview neutral instead
+              // of exposing a different clip underneath it.
               drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
             }
           }
