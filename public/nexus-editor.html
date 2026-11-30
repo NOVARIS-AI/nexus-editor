@@ -2009,18 +2009,37 @@
           ctx.stroke();
         } else if ((ov.kind === 'photo' || ov.kind === 'video') && ov.mediaUrl) {
           const size = Math.max(54, Math.round(w * 0.24));
-          if (ov.mediaType === 'image') {
-            const cacheKey = `ovimg_${ov.id}_${ov.mediaUrl}`;
-            let reg = mediaRegistry.get(cacheKey);
-            if (!reg) {
-              const img = new Image();
-              img.src = ov.mediaUrl;
-              reg = { el: img, url: ov.mediaUrl, type: 'image' };
-              mediaRegistry.set(cacheKey, reg);
+          const cacheKey = `ovmedia_${ov.id}_${ov.mediaUrl}`;
+          let reg = mediaRegistry.get(cacheKey);
+          if (!reg) {
+            const isVideo = ov.mediaType === 'video' || ov.kind === 'video';
+            const media = isVideo ? document.createElement('video') : new Image();
+            if (isVideo) {
+              media.muted = true;
+              media.defaultMuted = true;
+              media.playsInline = true;
+              media.preload = 'auto';
+              media.src = ov.mediaUrl;
+              media.load();
+            } else {
+              media.crossOrigin = 'anonymous';
+              media.src = ov.mediaUrl;
             }
-            if (reg.el && reg.el.complete) {
-              ctx.drawImage(reg.el, -size / 2, -size / 2, size, size);
+            reg = { el: media, url: ov.mediaUrl, type: isVideo ? 'video' : 'image', overlayMedia: true };
+            mediaRegistry.set(cacheKey, reg);
+          }
+          if (reg.type === 'image' && reg.el && reg.el.complete && reg.el.naturalWidth > 0) {
+            ctx.drawImage(reg.el, -size / 2, -size / 2, size, size);
+          } else if (reg.type === 'video' && reg.el && reg.el.readyState >= 2 && reg.el.videoWidth > 0) {
+            const targetTime = Math.max(0, t - ov.start);
+            if (state.isPlaying && reg.el.paused && targetTime < (reg.el.duration || 999)) reg.el.play().catch(() => {});
+            if (!state.isPlaying && Math.abs(reg.el.currentTime - targetTime) > 0.06) {
+              try { reg.el.currentTime = Math.min(targetTime, Math.max(0, (reg.el.duration || 0) - 0.04)); } catch (_error) {}
             }
+            if (state.isPlaying && Math.abs(reg.el.currentTime - targetTime) > 0.3) {
+              try { reg.el.currentTime = targetTime; } catch (_error) {}
+            }
+            ctx.drawImage(reg.el, -size / 2, -size / 2, size, size);
           }
         }
 
@@ -2198,8 +2217,10 @@
           const shapeCls = ov.shapeType === 'circle' ? 'rounded-full' : 'rounded-xl';
           node.innerHTML = `<div style="border-color:${ov.color || '#00F0FF'};background:${ov.bg || 'rgba(0,240,255,0.14)'}" class="w-14 h-14 border-2 ${shapeCls}"></div>`;
         } else if (ov.kind === 'photo' || ov.kind === 'video') {
-          if (ov.mediaType === 'video' && ov.mediaUrl) {
-            node.innerHTML = `<video src="${ov.mediaUrl}" muted playsinline class="w-20 h-20 object-cover rounded-lg shadow-lg"></video>`;
+          if (ov.mediaType === 'video' || ov.kind === 'video') {
+            // Video overlays are composited by renderCanvasFrame so they share
+            // the project playhead and are included in the rendered export.
+            node.classList.add('hidden');
           } else if (ov.mediaUrl) {
             node.innerHTML = `<img src="${ov.mediaUrl}" alt="" class="w-20 h-20 object-cover rounded-lg shadow-lg" />`;
           } else {
@@ -4850,7 +4871,22 @@
               } else if (!reg.el.paused) reg.el.pause();
             });
           mediaRegistry.forEach((reg, id) => {
-            if (reg && reg.type === 'video' && reg.el && !activeVideoIds.has(id) && !reg.el.paused) reg.el.pause();
+            if (!reg || reg.type !== 'video' || !reg.el) return;
+            if (reg.overlayMedia) {
+              const overlayId = String(id).split('_')[1];
+              const overlay = state.overlays.find((item) => item.id === overlayId);
+              if (!overlay || state.currentTime < overlay.start || state.currentTime >= overlay.end) {
+                if (!reg.el.paused) reg.el.pause();
+                return;
+              }
+              const overlayTime = Math.max(0, state.currentTime - overlay.start);
+              if (overlayTime < (reg.el.duration || 999)) {
+                if (reg.el.paused) { try { reg.el.currentTime = overlayTime; reg.el.play().catch(() => {}); } catch (_error) {} }
+                else if (Math.abs(reg.el.currentTime - overlayTime) > 0.3) { try { reg.el.currentTime = overlayTime; } catch (_error) {} }
+              }
+              return;
+            }
+            if (!activeVideoIds.has(id) && !reg.el.paused) reg.el.pause();
           });
 
           AudioEngine.syncAtTime(state.currentTime, true);
