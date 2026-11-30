@@ -936,8 +936,15 @@
         });
         el.addEventListener('loadeddata', () => { repaintMediaViews(); captureVideoThumbnails(entry); }, { once: true });
         el.addEventListener('canplay', repaintMediaViews, { once: true });
-        el.addEventListener('seeked', repaintMediaViews);
-        el.addEventListener('error', () => showToast('Could not decode this video. Try MP4 H.264 or WebM.'));
+        el.addEventListener('seeking', () => { entry._nexusSeeking = true; });
+        el.addEventListener('seeked', () => {
+          entry._nexusSeeking = false;
+          repaintMediaViews();
+        });
+        el.addEventListener('error', () => {
+          entry._nexusSeeking = false;
+          showToast('Could not decode this video. Try MP4 H.264 or WebM.');
+        });
       } else {
         el.crossOrigin = 'anonymous';
         el.addEventListener('load', repaintMediaViews, { once: true });
@@ -2198,15 +2205,23 @@
             const targetVidTime = Math.max(0, (t - clip.start) * (clip.speed || 1));
             if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
               if (!state.isPlaying && Math.abs(video.currentTime - targetVidTime) > 0.06 && targetVidTime < (video.duration || 999)) {
-                try { video.currentTime = targetVidTime; } catch (_e) {}
+                reg._nexusSeeking = true;
+                try { video.currentTime = targetVidTime; } catch (_e) { reg._nexusSeeking = false; }
               }
               if (state.isPlaying && video.paused && targetVidTime < (video.duration || 999)) {
                 try { video.currentTime = targetVidTime; video.play().catch(() => {}); } catch (_e) {}
               }
-              try { drawCover(ctx, video, w, h); }
-              catch (error) {
-                console.warn('NEXUS preview frame render failed:', error);
+              // Never paint the previously decoded frame while this clip is
+              // seeking to its own playhead position. Android WebView can keep
+              // the old frame available until the seeked event has completed.
+              if (video.seeking || reg._nexusSeeking) {
                 drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
+              } else {
+                try { drawCover(ctx, video, w, h); }
+                catch (error) {
+                  console.warn('NEXUS preview frame render failed:', error);
+                  drawPlaceholderGrid(ctx, w, h, t, strengthFactor);
+                }
               }
             } else {
               // The current clip is loading. Keep the preview neutral instead
@@ -4951,16 +4966,26 @@
                 if (clipChanged) {
                   reg._nexusPlaybackClipId = clip.id;
                   reg._nexusLastSyncAt = now;
-                  try { video.currentTime = Math.min(targetT, Math.max(0, (video.duration || targetT + 0.1) - 0.04)); } catch (_e) {}
+                  const switchTarget = Math.min(targetT, Math.max(0, (video.duration || targetT + 0.1) - 0.04));
+                  if (Math.abs(video.currentTime - switchTarget) > 0.04) {
+                    reg._nexusSeeking = true;
+                    try { video.currentTime = switchTarget; } catch (_e) { reg._nexusSeeking = false; }
+                  } else {
+                    reg._nexusSeeking = false;
+                  }
                   video.play().catch(() => {});
                 } else if (video.paused) {
-                  try { video.currentTime = targetT; } catch (_e) {}
+                  if (Math.abs(video.currentTime - targetT) > 0.04) {
+                    reg._nexusSeeking = true;
+                    try { video.currentTime = targetT; } catch (_e) { reg._nexusSeeking = false; }
+                  }
                   video.play().catch(() => {});
                 } else if (video.readyState >= 2 && Math.abs(video.currentTime - targetT) > 0.85 && now - (reg._nexusLastSyncAt || 0) > 1100) {
                   // Correct only major drift occasionally. Re-seeking on every
                   // small frame-time difference causes decoder stalls/black frames.
                   reg._nexusLastSyncAt = now;
-                  try { video.currentTime = targetT; } catch (_e) {}
+                  reg._nexusSeeking = true;
+                  try { video.currentTime = targetT; } catch (_e) { reg._nexusSeeking = false; }
                 }
               } else if (!video.paused) {
                 video.pause();
