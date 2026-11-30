@@ -38,22 +38,23 @@ async function signedUrl(base,key,path){
 }
 async function analyse(request,env){
   if(!env.AI?.run)return json({error:"Cloudflare Workers AI is not available for visual analysis."},503);
+  if(String(env.NEXUS_CF_VISION_ACCEPTED||"").toLowerCase()!=="true")return json({error:"Video-frame analysis is ready in the app, but the Cloudflare vision model still needs its Meta licence and acceptable-use agreement accepted by the account owner. Once accepted, set NEXUS_CF_VISION_ACCEPTED=true in Worker variables."},428);
   let body;try{body=await request.json();}catch{return json({error:"Send valid frame analysis data."},400);}
   const frames=Array.isArray(body.frames)?body.frames.slice(0,6):[];
   if(!frames.length)return json({error:"Import a video and try the visual analysis again."},400);
-  const content=[{type:"text",text:"Analyse these ordered frames sampled from one user's video. Describe only visible evidence: scene setting, visible objects/actions, shot/framing, lighting, colour palette, legible on-screen text, and how the sequence changes. Do not identify real people or infer sensitive traits. Do not claim audio was analysed. Return concise JSON with keys: summary, scenes (array with timestamp, description, shot, visualDetails), editSuggestions (array of specific practical edits), uncertainty (array)."}];
-  for(const frame of frames){
-    if(typeof frame.dataUrl!=="string"||!/^data:image\/(jpeg|png|webp);base64,/i.test(frame.dataUrl)||frame.dataUrl.length>1800000)continue;
-    content.push({type:"image_url",image_url:{url:frame.dataUrl,detail:"low"}});
-    content.push({type:"text",text:"Frame timestamp: "+Math.max(0,Math.min(7200,Number(frame.timestamp)||0)).toFixed(2)+" seconds."});
-  }
-  if(content.length<3)return json({error:"No valid video frames were received."},400);
+  const model=String(env.NEXUS_CF_VISION_MODEL||"@cf/meta/llama-3.2-11b-vision-instruct");
+  const observations=[];
   try{
-    const model=String(env.NEXUS_CF_VISION_MODEL||"@cf/meta/llama-3.2-11b-vision-instruct");
-    const result=await env.AI.run(model,{messages:[{role:"user",content}],temperature:0.2,max_tokens:1400});
-    const response=String(result?.response||result?.output_text||"").trim();
-    if(!response)return json({error:"The vision model returned no visual analysis."},502);
-    return json({analysis:response,model,framesAnalysed:(content.length-1)/2});
+    for(const frame of frames){
+      if(typeof frame.dataUrl!=="string"||!/^data:image\\/(jpeg|png|webp);base64,/i.test(frame.dataUrl)||frame.dataUrl.length>1800000)continue;
+      const timestamp=Math.max(0,Math.min(7200,Number(frame.timestamp)||0));
+      const result=await env.AI.run(model,{prompt:"Describe only visible evidence in this video frame at "+timestamp.toFixed(2)+" seconds: scene setting, visible objects/actions, shot/framing, lighting, colour palette, and legible on-screen text. Do not identify real people or infer sensitive traits. Do not infer audio. Be concise and state uncertainty.",image:frame.dataUrl,temperature:0.2,max_tokens:260});
+      const response=String(result?.response||result?.output_text||"").trim();
+      if(response)observations.push({timestamp,description:response.slice(0,1600)});
+    }
+    if(!observations.length)return json({error:"The vision model returned no usable frame observations."},502);
+    const analysis=JSON.stringify({summary:"Visual observations from sampled video frames. These are sampled moments, not continuous scene or audio analysis.",scenes:observations,editSuggestions:[],uncertainty:["Only up to six sampled frames were inspected; exact cuts, motion between samples and audio were not analysed."]});
+    return json({analysis,model,framesAnalysed:observations.length});
   }catch(error){return json({error:"Video visual analysis failed: "+String(error?.message||"Vision model unavailable").slice(0,260)},502);}
 }
 async function upload(request,env){
