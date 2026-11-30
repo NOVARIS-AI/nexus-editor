@@ -935,6 +935,7 @@
           }
         });
         el.addEventListener('loadeddata', () => { repaintMediaViews(); captureVideoThumbnails(entry); }, { once: true });
+        el.addEventListener('canplay', repaintMediaViews, { once: true });
         el.addEventListener('seeked', repaintMediaViews);
         el.addEventListener('error', () => showToast('Could not decode this video. Try MP4 H.264 or WebM.'));
       } else {
@@ -2665,6 +2666,7 @@
     }
 
     function startDragClipOnTrack(ev, clip) {
+      if (ev && ev.cancelable) ev.preventDefault();
       if (state.trackControls.mainLocked) {
         showToast('Main track is locked');
         return;
@@ -2696,6 +2698,7 @@
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         if (state.settings.ripple) {
           applyMagneticRippleMainTrack();
         }
@@ -2704,6 +2707,7 @@
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     function startDragOverlayOnTrack(ev, ov) {
@@ -2949,7 +2953,7 @@
           clipEl.style.position = 'absolute';
           clipEl.style.left = `${left}px`;
           clipEl.style.width = `${width}px`;
-          clipEl.className = `h-[46px] rounded-lg overflow-visible flex items-center px-1.5 cursor-pointer border transition ${
+          clipEl.className = `timeline-clip h-[46px] rounded-lg overflow-visible flex items-center px-1.5 cursor-grab active:cursor-grabbing border transition ${
             isSel
               ? 'bg-[#1D2536] border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
               : 'bg-[#191E2A] border-white/15 hover:border-white/35'
