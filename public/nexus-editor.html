@@ -4297,7 +4297,7 @@
       for (const asset of assets.slice(0,40)) {
         if (!asset || !asset.id || !asset.cloudPath) continue;
         const existing = mediaRegistry.get(asset.id);
-        if (existing && existing.el && existing.url && !existing.url.startsWith("blob:")) continue;
+        if (existing && existing.el && existing.url) continue;
         try {
           const response = await fetch(editorMediaApi("sign") + "&path=" + encodeURIComponent(asset.cloudPath), {headers:{"Accept":"application/json"}});
           const data = await response.json().catch(() => ({}));
