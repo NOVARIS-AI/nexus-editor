@@ -53,7 +53,7 @@ export default async function handler(req, res, workerEnv = {}) {
     const requestUrl = new URL(req.url, "https://nexus.local");
     if (requestUrl.searchParams.get("catalog") === "audio") {
       const query = String(requestUrl.searchParams.get("q") || "instrumental background music").trim().slice(0, 120);
-      const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+      const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
       const commonsAudio = async () => {
         const params = new URLSearchParams({
           action: "query", format: "json", generator: "search",
@@ -75,10 +75,10 @@ export default async function handler(req, res, workerEnv = {}) {
           const license = cleanHtml(meta.LicenseShortName?.value || "");
           const normalized = license.toLowerCase();
           // Keep only licences that permit commercial reuse; exclude NC and ND works.
-          const allowed = /(^|\\b)(cc0|public domain|cc by(?:-sa)?(?:\\s|$)|cc-by(?:-sa)?)(\\b|$)/i.test(normalized);
-          if (!allowed || /non.?commercial|\\bnd\\b|no derivatives/i.test(normalized)) return [];
+          const allowed = /(^|\b)(cc0|public domain|cc by(?:-sa)?(?:\s|$)|cc-by(?:-sa)?)(\b|$)/i.test(normalized);
+          if (!allowed || /non.?commercial|\bnd\b|no derivatives/i.test(normalized)) return [];
           const creator = cleanHtml(meta.Artist?.value || "Wikimedia Commons contributor");
-          const title = cleanHtml(meta.ObjectName?.value || page.title.replace(/^File:/, "").replace(/\\.[^.]+$/, "").replace(/[_]+/g, " "));
+          const title = cleanHtml(meta.ObjectName?.value || page.title.replace(/^File:/, "").replace(/\.[^.]+$/, "").replace(/[_]+/g, " "));
           const descriptionUrl = "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_"));
           return [{
             id: "commons_" + page.pageid, title, creator, category: "Audio",
