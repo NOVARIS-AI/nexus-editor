@@ -696,7 +696,7 @@
         filter: { ...state.filter },
         effect: { ...state.effect },
         adjust: { ...state.adjust },
-        mediaAssets: Array.from(mediaRegistry.values()).filter((entry) => entry && entry.cloudPath && entry.id).map((entry) => ({ id: entry.id, cloudPath: entry.cloudPath, name: entry.name, type: entry.type, duration: entry.duration || 5 })),
+        mediaAssets: Array.from(mediaRegistry.values()).filter((entry) => entry && entry.id).map((entry) => ({ id: entry.id, cloudPath: entry.cloudPath || "", localSaved: Boolean(entry.localSaved), name: entry.name, type: entry.type, duration: entry.duration || 5 })),
       });
     }
 
@@ -766,7 +766,10 @@
       applyRatioStage();
       renderAll();
       updateUndoRedoButtons();
-      if (Array.isArray(parsed.mediaAssets) && parsed.mediaAssets.length) restoreCloudMediaAssets(parsed.mediaAssets);
+      if (Array.isArray(parsed.mediaAssets) && parsed.mediaAssets.length) {
+        restoreLocalMediaAssets(parsed.mediaAssets);
+        restoreCloudMediaAssets(parsed.mediaAssets);
+      }
       if (Array.isArray(state.overlays) && state.overlays.some((overlay) => overlay.cloudPath)) restoreCloudOverlayAssets(state.overlays);
     }
 
@@ -859,6 +862,7 @@
         el.addEventListener('seeked', repaintMediaViews);
         el.addEventListener('error', () => showToast('Could not decode this video. Try MP4 H.264 or WebM.'));
       } else {
+        el.crossOrigin = 'anonymous';
         el.addEventListener('load', repaintMediaViews, { once: true });
         el.addEventListener('error', () => showToast('Could not load this image.'));
       }
@@ -2023,9 +2027,7 @@
       ctx.fillRect(0, 0, w, h);
 
       const activeIdx = state.clips.findIndex((c) => t >= c.start && t <= c.end);
-      const activeClip = activeIdx >= 0
-        ? state.clips[activeIdx]
-        : (state.clips.length ? state.clips[state.clips.length - 1] : null);
+      const activeClip = activeIdx >= 0 ? state.clips[activeIdx] : null;
 
       let transMode = 'None';
       let transProgress = 1;
@@ -4209,6 +4211,70 @@
       }, 18);
     }
 
+    const MEDIA_DB_NAME = 'nexus-editor-media-v1';
+    const MEDIA_DB_STORE = 'assets';
+    function openMediaDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('Local media storage is unavailable.'));
+        const request = indexedDB.open(MEDIA_DB_NAME, 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(MEDIA_DB_STORE)) db.createObjectStore(MEDIA_DB_STORE, { keyPath: 'id' });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Could not open local media storage.'));
+      });
+    }
+    async function persistMediaLocally(file, entry) {
+      if (!file || !entry) return false;
+      let db;
+      try {
+        db = await openMediaDatabase();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(MEDIA_DB_STORE, 'readwrite');
+          tx.objectStore(MEDIA_DB_STORE).put({ id: entry.id, blob: file, name: file.name, type: entry.type, duration: entry.duration || 5, savedAt: Date.now() });
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('Local media save failed.'));
+          tx.onabort = () => reject(tx.error || new Error('Local media save was cancelled.'));
+        });
+        entry.localSaved = true;
+        saveDraftToStorage(true);
+        return true;
+      } catch (error) {
+        showToast('Local media backup unavailable: ' + String(error?.message || 'storage error').slice(0, 48));
+        return false;
+      } finally { if (db) db.close(); }
+    }
+    async function restoreLocalMediaAssets(assets) {
+      let db;
+      let restored = false;
+      try {
+        db = await openMediaDatabase();
+        for (const asset of assets.slice(0, 80)) {
+          if (!asset || !asset.id || mediaRegistry.has(asset.id)) continue;
+          const record = await new Promise((resolve, reject) => {
+            const tx = db.transaction(MEDIA_DB_STORE, 'readonly');
+            const request = tx.objectStore(MEDIA_DB_STORE).get(asset.id);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+          if (!record || !record.blob) continue;
+          const url = URL.createObjectURL(record.blob);
+          const isVideo = record.type === 'video' || String(record.blob.type || '').startsWith('video/');
+          const el = isVideo ? document.createElement('video') : new Image();
+          const entry = { id: asset.id, url, el, type: isVideo ? 'video' : 'image', name: record.name || asset.name || 'Media', duration: Number(record.duration || asset.duration) || 5, thumbnails: [], localSaved: true, cloudPath: asset.cloudPath || '' };
+          attachMediaElementEvents(entry);
+          mediaRegistry.set(asset.id, entry);
+          el.src = url;
+          if (isVideo) el.load();
+          restored = true;
+        }
+      } catch (_error) {
+        // Cloud restore remains available if local browser storage is unavailable.
+      } finally { if (db) db.close(); }
+      if (restored) { renderAll(); showToast('Local media restored'); }
+    }
+
     const editorMediaApi = (action) => {
       const base = location.protocol === "capacitor:" || location.hostname === "localhost" ? "https://nexus-studio-app.schoolershubit5.workers.dev/api/editor-media" : "/api/editor-media";
       return base + "?action=" + encodeURIComponent(action);
@@ -4413,9 +4479,17 @@
       setAiOrbState("THINKING");
       typeAiResponse("NEXUS is connecting to its AI editing director and reviewing your project structure...");
       try {
+        let visualNote = "";
         if (state.clips.some((clip) => { const entry = mediaRegistry.get(clip.mediaId); return entry && entry.type === "video"; })) {
           typeAiResponse("NEXUS is sampling your footage and analysing actual video frames...");
-          await requestBackendVideoAnalysis(prompt);
+          try {
+            await requestBackendVideoAnalysis(prompt);
+            visualNote = latestVideoAnalysis ? " Visual frame analysis is included." : "";
+          } catch (visionError) {
+            latestVideoAnalysis = "";
+            visualNote = " Visual analysis is unavailable right now, so I continued using your timeline metadata.";
+            console.warn("NEXUS visual analysis unavailable:", visionError);
+          }
         } else { latestVideoAnalysis = ""; }
         const result = await requestBackendAiEditPlan(prompt);
         state.ai.plan = result.steps;
@@ -4431,10 +4505,10 @@
           renderAll();
           state.ai.history.unshift({ prompt: prompt, summary: result.summary, appliedCount: appliedCount });
           setAiOrbState("RESPONDING");
-          typeAiResponse(result.summary + " Applied " + appliedCount + " edit(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Your original project history is saved so you can Undo.");
+          typeAiResponse(result.summary + " Applied " + appliedCount + " edit(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Your original project history is saved so you can Undo." + visualNote);
         } else {
           setAiOrbState("RESPONDING");
-          typeAiResponse(result.summary + " Prepared " + activeSteps.length + " editable step(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Review the plan, then tap Apply.");
+          typeAiResponse(result.summary + " Prepared " + activeSteps.length + " editable step(s): " + activeSteps.map(function(step) { return step.title; }).join(" • ") + ". Review the plan, then tap Apply." + visualNote);
         }
         aiSequenceTimer = setTimeout(function() {
           if (state.ai.orbState === "RESPONDING") setAiOrbState("IDLE");
@@ -4812,6 +4886,7 @@
             mediaId: reg.id,
             mediaType: reg.type,
           });
+          persistMediaLocally(file, reg);
           uploadMediaToCloud(file, reg);
         });
         e.target.value = '';
