@@ -696,6 +696,7 @@
         filter: { ...state.filter },
         effect: { ...state.effect },
         adjust: { ...state.adjust },
+        mediaAssets: Array.from(mediaRegistry.values()).filter((entry) => entry && entry.cloudPath && entry.id).map((entry) => ({ id: entry.id, cloudPath: entry.cloudPath, name: entry.name, type: entry.type, duration: entry.duration || 5 })),
       });
     }
 
@@ -765,6 +766,7 @@
       applyRatioStage();
       renderAll();
       updateUndoRedoButtons();
+      if (Array.isArray(parsed.mediaAssets) && parsed.mediaAssets.length) restoreCloudMediaAssets(parsed.mediaAssets);
     }
 
     function refreshIcons() {
@@ -4148,6 +4150,75 @@
       }, 18);
     }
 
+    const editorMediaApi = (action) => {
+      const base = location.protocol === "capacitor:" || location.hostname === "localhost" ? "https://nexus-studio-app.schoolershubit5.workers.dev/api/editor-media" : "/api/editor-media";
+      return base + "?action=" + encodeURIComponent(action);
+    };
+    async function uploadMediaToCloud(file, entry) {
+      if (!file || !entry) return null;
+      if (file.size > 52428800) { showToast("Cloud backup skipped: file exceeds 50 MB"); return null; }
+      try {
+        showToast("Backing up " + file.name + " to cloud...");
+        const safeName = String(file.name || "media").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-100);
+        const response = await fetch(editorMediaApi("upload"), { method:"POST", headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":safeName}, body:file, signal:AbortSignal.timeout(120000) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.path) throw new Error(data.error || "Cloud backup failed.");
+        entry.cloudPath = data.path; entry.remoteUrl = data.url || "";
+        saveDraftToStorage(true); showToast("Cloud backup complete"); return data;
+      } catch(error) { showToast(error && error.message ? String(error.message).slice(0,90) : "Cloud backup unavailable"); return null; }
+    }
+    async function restoreCloudMediaAssets(assets) {
+      let restored = false;
+      for (const asset of assets.slice(0,40)) {
+        if (!asset || !asset.id || !asset.cloudPath) continue;
+        const existing = mediaRegistry.get(asset.id);
+        if (existing && existing.el && existing.url && !existing.url.startsWith("blob:")) continue;
+        try {
+          const response = await fetch(editorMediaApi("sign") + "&path=" + encodeURIComponent(asset.cloudPath), {headers:{"Accept":"application/json"}});
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.url) continue;
+          const isVideo = asset.type === "video", el = isVideo ? document.createElement("video") : new Image();
+          if (isVideo) { el.muted=true; el.playsInline=true; el.preload="auto"; }
+          el.src=data.url;
+          const entry={id:asset.id,url:data.url,remoteUrl:data.url,cloudPath:asset.cloudPath,el,type:isVideo?"video":"image",name:asset.name||"Cloud media",duration:Number(asset.duration)||5};
+          if (isVideo) el.addEventListener("loadedmetadata",()=>{if(Number.isFinite(el.duration)&&el.duration>0)entry.duration=Math.max(1,Math.min(30,Number(el.duration.toFixed(1))));renderTimeline();},{once:true});
+          mediaRegistry.set(asset.id,entry); restored=true;
+        } catch(_error) {}
+      }
+      if(restored){renderAll();showToast("Cloud media restored");}
+    }
+    let latestVideoAnalysis = "";
+    async function requestBackendVideoAnalysis(prompt) {
+      const candidates=state.clips.map(clip=>mediaRegistry.get(clip.mediaId)).filter((entry,index,all)=>entry&&entry.type==="video"&&all.indexOf(entry)===index).slice(0,3);
+      if(!candidates.length){latestVideoAnalysis="";return "";}
+      const frames=[];
+      for(const entry of candidates){
+        const video=entry.el;if(!video||!Number.isFinite(video.duration)||video.duration<=0)continue;
+        const previous=Number(video.currentTime)||0,wasPlaying=!video.paused;
+        for(const fraction of [0.12,0.5,0.88]){
+          if(frames.length>=6)break;
+          const timestamp=Math.max(0,Math.min(video.duration-0.08,video.duration*fraction));
+          try{
+            if(Math.abs(video.currentTime-timestamp)>0.05)await new Promise((resolve,reject)=>{
+              const timer=setTimeout(()=>reject(new Error("Frame seek timed out")),2500);
+              const done=()=>{clearTimeout(timer);video.removeEventListener("seeked",done);resolve();};
+              video.addEventListener("seeked",done,{once:true});video.currentTime=timestamp;
+            });
+            const width=Math.min(512,video.videoWidth||512),height=Math.max(1,Math.round(width*((video.videoHeight||512)/(video.videoWidth||512))));
+            const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+            const ctx=canvas.getContext("2d");if(!ctx)continue;ctx.drawImage(video,0,0,width,height);
+            frames.push({timestamp,dataUrl:canvas.toDataURL("image/jpeg",0.58)});
+          }catch(_error){}
+        }
+        try{video.currentTime=previous;if(wasPlaying)video.play().catch(()=>{});}catch(_error){}
+      }
+      if(!frames.length){latestVideoAnalysis="";return "";}
+      const response=await fetch(editorMediaApi("analyse"),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({prompt:String(prompt||"").slice(0,3000),frames}),signal:AbortSignal.timeout(90000)});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.analysis)throw new Error(data.error||"Visual analysis could not be completed.");
+      latestVideoAnalysis=String(data.analysis).slice(0,10000);return latestVideoAnalysis;
+    }
+
     async function requestBackendAiEditPlan(prompt) {
       const projectContext = {
         projectName: state.projectName,
@@ -4167,6 +4238,7 @@
         "Only include changes relevant to the instruction. Prefer up to 4 steps. For filter use payload.filterName exactly from filters and intensity 0-100. For effect use payload.effectName exactly from effects and intensity 0-100 plus speed 0.2-3. For adjust use numeric brightness, contrast, saturation, exposure, temperature, vignette and/or sharpen between -100 and 100. For cuts use clipCount 2-6 and transitionModes from Dissolve, Slide L, Zoom, Slide R; only if actual clips exist. For transitions use transition from Dissolve, Slide L, Zoom, Slide R. For title, caption or sticker use content, label, dur, startOffset, x and y (percentages 0-100); text layers may also use font, color and bg. For audio_bed choose songTitle exactly from songs. For audio_fx choose soundTitle exactly from sounds. Never invent a catalog item.",
         "User instruction: " + prompt,
         "Project context: " + JSON.stringify(projectContext),
+        "Verified visual analysis from sampled video frames (use only these observations; if absent, do not claim visual inspection): " + (latestVideoAnalysis || "No frame analysis available."),
         "Available filters: " + JSON.stringify(FILTERS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
         "Available effects: " + JSON.stringify(EFFECTS.map(function(item) { return { id: item.id, name: item.name, category: item.cat }; })),
         "Available songs: " + JSON.stringify(AUDIO_SONGS.map(function(item) { return { title: item.title, category: item.cat, bpm: item.bpm, duration: item.dur }; })),
@@ -4267,6 +4339,10 @@
       setAiOrbState("THINKING");
       typeAiResponse("NEXUS is connecting to its AI editing director and reviewing your project structure...");
       try {
+        if (state.clips.some((clip) => { const entry = mediaRegistry.get(clip.mediaId); return entry && entry.type === "video"; })) {
+          typeAiResponse("NEXUS is sampling your footage and analysing actual video frames...");
+          await requestBackendVideoAnalysis(prompt);
+        } else { latestVideoAnalysis = ""; }
         const result = await requestBackendAiEditPlan(prompt);
         state.ai.plan = result.steps;
         if (!state.ai.plan.length) {
@@ -4658,6 +4734,7 @@
             mediaId: reg.id,
             mediaType: reg.type,
           });
+          uploadMediaToCloud(file, reg);
         });
         e.target.value = '';
       });
@@ -4677,6 +4754,7 @@
             targetOv.mediaUrl = url;
             targetOv.label = file.name.replace(/\.[^.]+$/, '');
             renderAll();
+            uploadMediaToCloud(file, { id: targetOv.id, set cloudPath(value) { targetOv.cloudPath = value; } }).then((data) => { if (data) { targetOv.mediaUrl = data.url; saveDraftToStorage(true); renderAll(); } });
             showToast('Overlay replaced');
           }
         } else {
@@ -4685,6 +4763,8 @@
             mediaUrl: url,
             mediaType: isVid ? 'video' : 'image',
           });
+          const addedOverlay = state.overlays[state.overlays.length - 1];
+          uploadMediaToCloud(file, { id: addedOverlay.id, set cloudPath(value) { addedOverlay.cloudPath = value; } }).then((data) => { if (data) { addedOverlay.mediaUrl = data.url; saveDraftToStorage(true); renderAll(); } });
           showToast('Overlay added');
         }
         e.target.value = '';
