@@ -4609,9 +4609,7 @@
         body.querySelector('#btnOpenverseSearch')?.addEventListener('click',()=>{const q=body.querySelector('#audioSearchInput')?.value?.trim()||(isSongs?'instrumental music':'sound effects');state.audioLib.search=q;searchOpenverseAudio(q);});
         if(!state.audioLib.remoteLoaded&&!state.audioLib.remoteLoading&&!state.audioLib.remoteLoadAttempted)loadInAppAudioLibrary();
         const inAppAudioList=isSongs?state.audioLib.remoteSongs:state.audioLib.remoteSounds;
-        if(state.audioLib.remoteLoading){rowsList.innerHTML='<div class="py-6 text-center text-xs text-cyan-200">Loading audio catalogue…</div><div class="mx-auto h-1.5 w-2/3 rounded-full bg-white/10 overflow-hidden"><div class="h-full w-1/2 bg-cyan-300 rounded-full animate-pulse"></div></div>';}
-        else if(state.audioLib.remoteLoadError&&!inAppAudioList.length){rowsList.innerHTML='<div class="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-center"><div class="text-xs text-amber-100">'+String(state.audioLib.remoteLoadError).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</div><button id="btnRetryAudioLibrary" type="button" class="mt-2 rounded-lg bg-cyan-300 px-3 py-2 text-[10px] font-bold text-slate-950">Retry loading</button></div>';rowsList.querySelector('#btnRetryAudioLibrary').addEventListener('click',()=>{state.audioLib.remoteLoadAttempted=false;loadInAppAudioLibrary(true);});}
-        else if(inAppAudioList.length){
+        if(state.audioLib.remoteLoaded&&inAppAudioList.length){
           rowsList.innerHTML='';
           const visibleRemoteItems=inAppAudioList.filter(item=>(state.audioLib.cat==='All'||(state.audioLib.cat==='Favorites'?isFav(item):item.cat===state.audioLib.cat))&&(!q||[item.title,item.artist,item.cat,item.provider].some(v=>String(v||'').toLowerCase().includes(q))));
           if(!visibleRemoteItems.length){rowsList.innerHTML='<div class="py-6 text-center text-xs text-gray-400">No tracks in this category yet.</div>';}
@@ -4685,6 +4683,15 @@
 
             rowsList.appendChild(row);
           });
+        }
+        // Always keep the built-in editor library visible while the optional online catalogue loads or is offline.
+        // The online catalogue is an enhancement, never a gate that blocks the user's audio tools.
+        if((state.audioLib.remoteLoading||state.audioLib.remoteLoadError)&&!inAppAudioList.length){
+          const notice=document.createElement('div');
+          notice.className='mb-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[10px] text-gray-300 flex items-center justify-between gap-2';
+          notice.innerHTML='<span>'+(state.audioLib.remoteLoading?'Online catalogue loading in background. Built-in sounds are ready.':'Online catalogue unavailable. Showing built-in sounds.')+'</span><button id="btnRetryAudioLibrary" type="button" class="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-cyan-200">Retry</button>';
+          notice.querySelector('#btnRetryAudioLibrary').addEventListener('click',()=>{state.audioLib.remoteLoadAttempted=false;loadInAppAudioLibrary(true);});
+          rowsList.prepend(notice);
         }
       }
     }
