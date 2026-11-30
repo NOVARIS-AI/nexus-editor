@@ -1222,8 +1222,8 @@
       if(force){lib.remoteSongs=[];lib.remoteSounds=[];lib.remoteSongsPage=1;lib.remoteSoundsPage=1;lib.remoteSongsHasMore=true;lib.remoteSoundsHasMore=true;}
       if(state.activeTool==='Audio')renderDrawerBody('Audio');
       const settled=await Promise.allSettled([
-        fetchOpenverseItems('instrumental background music',1),
-        fetchOpenverseItems('sound effects transition impact',1)
+        fetchOpenverseItems('background music',1),
+        fetchOpenverseItems('sound effect',1)
       ]);
       if(requestId!==audioCatalogRequestSeq)return;
       const songs=settled[0].status==='fulfilled'?settled[0].value:null;
@@ -1235,8 +1235,8 @@
       const failures=settled.filter(x=>x.status==='rejected');
       const providerFailures=[...(songs?.failures||[]),...(sounds?.failures||[])];
       lib.remoteLoadError=(!lib.remoteLoaded)
-        ? (failures.some(x=>x.reason?.name==='AbortError')?'Audio catalogue timed out. Built-in audio is still available.':'Online providers are temporarily unavailable. Built-in audio is still available.')
-        : (failures.length||providerFailures.length?'Some providers did not respond; results from working providers are shown.':'');
+        ? (failures.some(x=>x.reason?.name==='AbortError')?'Online audio search timed out. Tap Retry to try again.':'No online tracks were returned. Check your connection or try a different search.')
+        : (failures.length||providerFailures.length?'Some catalogues are unavailable; live results from the working catalogues are shown.':'');
       lib.remoteLoading=false;
       if(state.activeTool==='Audio'){renderDrawerBody('Audio');refreshIcons();}
     }
