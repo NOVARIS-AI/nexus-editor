@@ -1,4 +1,5 @@
 import { getTimelineShortcutAction } from "./editor/timeline-shortcuts";
+import { extractVideoFilmstripFrames } from "./editor/media-engine";
 import { planLiveEditInstruction } from "./editor/live-edit-planner";
 import { getVoiceFxSettings } from "./editor/audio-processing";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -4235,9 +4236,27 @@ export default function App() {
   const filteredTemplates = templates.filter(t => (templateCategory === "All" || t.type === templateCategory) && t.name.toLowerCase().includes(search.toLowerCase()));
 
   useEffect(() => {
-    const handleExportedEditorMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.data?.type !== "nexus-editor:exit") return;
-      setPage("home");
+    const handleExportedEditorMessage = async (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === "nexus-editor:exit") {
+        setPage("home");
+        return;
+      }
+      if (event.data?.type !== "nexus-editor:extract-filmstrip") return;
+      const source = event.source as WindowProxy | null;
+      const requestId = String(event.data.requestId || "");
+      const send = (payload: Record<string, unknown>) => source?.postMessage(payload, event.origin);
+      try {
+        if (!(event.data.file instanceof Blob) || !requestId) throw new Error("The editor did not provide a readable video file.");
+        const file = new File([event.data.file], String(event.data.name || "nexus-video.mp4"), {
+          type: String(event.data.mimeType || event.data.file.type || "video/mp4")
+        });
+        const duration = Math.max(0.1, Math.min(7200, Number(event.data.duration) || 5));
+        const frames = await extractVideoFilmstripFrames(file, duration, 0, duration, undefined, "compact");
+        send({ type: "nexus-editor:filmstrip-result", requestId, frames });
+      } catch (error) {
+        send({ type: "nexus-editor:filmstrip-error", requestId, error: error instanceof Error ? error.message : "Video thumbnail extraction failed." });
+      }
     };
     window.addEventListener("message", handleExportedEditorMessage);
     return () => window.removeEventListener("message", handleExportedEditorMessage);
