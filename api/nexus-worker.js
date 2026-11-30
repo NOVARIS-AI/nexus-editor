@@ -48,6 +48,25 @@ export default async function handler(req, res, workerEnv = {}) {
   const base = workerBase(process.env.NEXUS_WORKER_URL || "");
   const token = process.env.NEXUS_WORKER_TOKEN || "";
   if (req.method === "GET") {
+    // Same-origin audio catalogue proxy: mobile WebViews and some networks block
+    // direct Openverse requests, so fetch the open-licensed catalogue server-side.
+    const requestUrl = new URL(req.url, "https://nexus.local");
+    if (requestUrl.searchParams.get("catalog") === "audio") {
+      const query = String(requestUrl.searchParams.get("q") || "instrumental background music").trim().slice(0, 120);
+      try {
+        const upstreamUrl = "https://api.openverse.org/v1/audio/?q=" + encodeURIComponent(query) + "&license_type=commercial&page_size=30&mature=false";
+        const upstream = await fetch(upstreamUrl, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(12_000)
+        });
+        if (!upstream.ok) return json(res, 502, { error: "The open audio catalogue is temporarily unavailable." });
+        const data = await upstream.json();
+        res.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=900");
+        return json(res, 200, { results: Array.isArray(data.results) ? data.results : [] });
+      } catch {
+        return json(res, 502, { error: "The open audio catalogue could not be reached. Please retry." });
+      }
+    }
     if (workerEnv?.AI?.run) return json(res, 200, { ok: true, provider: "cloudflare-workers-ai", service: "nexus-studio-app", mode: "native-workers-ai-binding", capabilities: ["text", "image"] });
     if (!base || !token) return json(res, 503, { ok: false, error: "The NEXUS Cloudflare Workers AI binding is unavailable and no secured fallback worker is configured." });
     try {
