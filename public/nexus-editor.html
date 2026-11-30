@@ -2083,9 +2083,15 @@
           // The incoming clip owns the transition setting of the previous
           // clip. Apply the transition only during a real overlap.
           const previous = activeClips[clipIndex - 1];
+          const following = activeClips[clipIndex + 1];
+          if (following && clip.transition && clip.transition !== 'None') {
+            const span = Math.max(0.08, Math.min(1.5, Number(clip.transitionDuration) || 0.45));
+            const progress = Math.max(0, Math.min(1, (t - following.start) / span));
+            if (clip.transition === 'Dissolve') alpha *= 1 - progress;
+          }
           if (previous && previous.transition && previous.transition !== 'None') {
             const span = Math.max(0.08, Math.min(1.5, Number(previous.transitionDuration) || 0.45));
-            const progress = Math.max(0, Math.min(1, (t - clip.start + span) / span));
+            const progress = Math.max(0, Math.min(1, (t - clip.start) / span));
             if (previous.transition === 'Dissolve') alpha *= progress;
             else if (previous.transition === 'Slide L') tx += (1 - progress) * w;
             else if (previous.transition === 'Slide R') tx -= (1 - progress) * w;
