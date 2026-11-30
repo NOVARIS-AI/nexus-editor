@@ -1,4 +1,5 @@
 import aiDirector from "../../api/ai-director.js";
+import editorMedia from "../../api/editor-media.js";
 import cloudflareAI from "../../api/cloudflare-ai.js";
 import creatorPage from "../../api/creator-page.js";
 import engineJobs from "../../api/engine-jobs.js";
@@ -122,6 +123,7 @@ export default {
     let overrides = {};
 
     if (pathname === "/sitemap.xml") handler = sitemap;
+    if (pathname.startsWith("/api/editor-media")) return editorMedia(request, env);
     if (pathname === "/creator" || pathname.startsWith("/creator/")) {
       const creatorParts = pathname.split("/").filter(Boolean);
       const match = creatorParts.length === 2 ? [pathname, creatorParts[1], undefined] : creatorParts.length === 4 && creatorParts[2] === "post" ? [pathname, creatorParts[1], creatorParts[3]] : null;
