@@ -2264,7 +2264,7 @@
                   reg._nexusRequestedTime = null;
                 }
               }
-              if (state.isPlaying && video.paused && targetVidTime < (video.duration || 999)) {
+              if (state.isPlaying && video.paused && !clip.reverse && targetVidTime < (video.duration || 999)) {
                 try { video.currentTime = targetVidTime; video.play().catch(() => {}); } catch (_e) {}
               }
               // Never paint the previously decoded frame while this clip is
