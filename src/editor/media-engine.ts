@@ -160,9 +160,12 @@ export async function extractVideoFilmstripFrames(
   // native video decoder. This is especially important on Android WebView.
   if (decodedNonBlackFrames < count) {
     const nativeFrames = await extractNativeVideoFilmstripFrames(file, start - firstTimestamp, end - firstTimestamp, count);
-    if (nativeFrames.some((frame) => Boolean(frame))) {
-      onProgress?.([...nativeFrames]);
-      return nativeFrames;
+    // Keep every valid frame from both decoders. A partial native fallback
+    // must not replace and discard good Mediabunny frames at other timestamps.
+    const mergedFrames = frames.map((frame, index) => frame || nativeFrames[index] || '');
+    if (mergedFrames.some((frame) => Boolean(frame))) {
+      onProgress?.([...mergedFrames]);
+      return mergedFrames;
     }
   }
   onProgress?.([...frames]);
