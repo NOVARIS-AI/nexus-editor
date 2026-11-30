@@ -810,7 +810,8 @@
       thumbVideo.playsInline = true;
       thumbVideo.preload = 'auto';
       thumbVideo.src = entry.url;
-      const thumbnails = [];
+      const count = Math.max(12, Math.min(48, Math.ceil((Number(entry.duration) || 5) * 2)));
+      const thumbnails = Array.from({ length: count }, () => '');
       let finished = false;
       const finish = () => {
         if (finished) return;
@@ -824,8 +825,8 @@
       };
       const captureFrames = () => {
         const duration = Number(thumbVideo.duration) || Number(entry.duration) || 5;
-        const count = Math.max(12, Math.min(48, Math.ceil(duration * 2)));
-        const times = Array.from({ length: count }, (_, index) =>
+        const frameCount = count;
+        const times = Array.from({ length: frameCount }, (_, index) =>
           Math.max(0, Math.min(Math.max(0, duration - 0.08), duration * ((index + 0.5) / count)))
         );
         let index = 0;
@@ -847,7 +848,7 @@
                 const ctx = canvas.getContext('2d', { alpha: false });
                 if (ctx) {
                   ctx.drawImage(thumbVideo, 0, 0, width, height);
-                  thumbnails.push(canvas.toDataURL('image/jpeg', 0.78));
+                  thumbnails[index] = canvas.toDataURL('image/jpeg', 0.78);
                 }
               }
             } catch (error) {
@@ -884,7 +885,9 @@
       if (!entry) return;
       entry.filmstripRequestId = null;
       if (data.type === 'nexus-editor:filmstrip-result' && Array.isArray(data.frames) && data.frames.length) {
-        entry.thumbnails = data.frames.filter((frame) => typeof frame === 'string' && frame.startsWith('data:image/')).slice(0, 64);
+        entry.thumbnails = data.frames.slice(0, 64).map((frame) =>
+          typeof frame === 'string' && frame.startsWith('data:image/') ? frame : ''
+        );
         renderTimeline();
       } else if (data.error) {
         console.warn('NEXUS filmstrip engine:', data.error);
