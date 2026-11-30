@@ -122,8 +122,16 @@ export async function extractVideoFilmstripFrames(
   let frameIndex = 0;
 
   for await (const result of sink.canvasesAtTimestamps(timestamps)) {
-    const currentIndex = frameIndex++;
+    const fallbackIndex = frameIndex++;
     if (!result?.canvas) continue;
+    // CanvasSink may omit unavailable timestamps. Use the decoded timestamp
+    // when provided so a skipped frame never shifts every later thumbnail.
+    const decodedTimestamp = Number(result.timestamp);
+    const currentIndex = Number.isFinite(decodedTimestamp)
+      ? timestamps.reduce((best, time, index) =>
+          Math.abs(time - decodedTimestamp) < Math.abs(timestamps[best] - decodedTimestamp) ? index : best, 0)
+      : fallbackIndex;
+    if (currentIndex < 0 || currentIndex >= count) continue;
     const source = result.canvas;
     const width = 112;
     const height = Math.max(48, Math.min(180, Math.round(width * source.height / Math.max(1, source.width))));
