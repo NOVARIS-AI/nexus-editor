@@ -659,7 +659,7 @@
       effect: { id: 0, intensity: 75, speed: 1, cat: 'All', search: '' },
       adjust: { brightness: 0, contrast: 0, saturation: 0, exposure: 0, temperature: 0, vignette: 0, sharpen: 0 },
       sticker: { cat: 'All', search: '' },
-      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteSongs: [], remoteSounds: [], remoteLoading: false, remoteLoaded: false, remoteQuery: '' },
+      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteSongs: [], remoteSounds: [], remoteLoading: false, remoteLoaded: false, remoteQuery: '', favorites: JSON.parse(localStorage.getItem('nexus_audio_favorites_v1') || '[]') },
       settings: { snap: true, keyframes: true, sfx: true, ripple: true, zoom: 1 },
       timelineMarkers: [],
       trackControls: {
@@ -4361,12 +4361,13 @@
         const isSongs = state.audioLib.tab === 'Songs';
         const q = state.audioLib.search.trim().toLowerCase();
         const selAudio = getSelectedAudioClip();
-        const cats = isSongs
-          ? ['All', 'Afrobeat', 'Phonk', 'Vlog', 'Hip-Hop', 'Electronic', 'Chill', 'Cinematic']
-          : ['All', 'Trending', 'Impact', 'Transition', 'Meme', 'UI & Pop', 'Magic', 'Ambience'];
+        const remoteItemsForTab = isSongs ? state.audioLib.remoteSongs : state.audioLib.remoteSounds;
+        const remoteCategories = [...new Set(remoteItemsForTab.map(item => item.cat).filter(Boolean))].slice(0, 8);
+        const cats = ['All', 'Favorites', ...(isSongs ? ['Afrobeat', 'Phonk', 'Vlog', 'Hip-Hop', 'Electronic', 'Chill', 'Cinematic'] : ['Trending', 'Impact', 'Transition', 'Meme', 'UI & Pop', 'Magic', 'Ambience']), ...remoteCategories.filter(cat => !['All','Favorites'].includes(cat))].filter((cat,index,arr)=>arr.indexOf(cat)===index);
         const rawList = isSongs ? AUDIO_SONGS : AUDIO_SOUNDS;
+        const isFav = item => state.audioLib.favorites.includes(String(item.id || item.title));
         const filteredList = rawList.filter((item) => {
-          const matchCat = state.audioLib.cat === 'All' || item.cat === state.audioLib.cat;
+          const matchCat = state.audioLib.cat === 'All' || (state.audioLib.cat === 'Favorites' ? isFav(item) : item.cat === state.audioLib.cat);
           const matchQ = !q || item.title.toLowerCase().includes(q) || (item.artist && item.artist.toLowerCase().includes(q)) || item.cat.toLowerCase().includes(q);
           return matchCat && matchQ;
         });
@@ -4552,10 +4553,13 @@
         if(state.audioLib.remoteLoading){rowsList.innerHTML='<div class="py-6 text-center text-xs text-cyan-200">Searching open-licensed audio…</div>';}
         else if(inAppAudioList.length){
           rowsList.innerHTML='';
-          inAppAudioList.forEach(item=>{
+          const visibleRemoteItems=inAppAudioList.filter(item=>(state.audioLib.cat==='All'||(state.audioLib.cat==='Favorites'?isFav(item):item.cat===state.audioLib.cat))&&(!q||[item.title,item.artist,item.cat,item.provider].some(v=>String(v||'').toLowerCase().includes(q))));
+          if(!visibleRemoteItems.length){rowsList.innerHTML='<div class="py-6 text-center text-xs text-gray-400">No tracks in this category yet.</div>';}
+          visibleRemoteItems.forEach(item=>{
             const row=document.createElement('div');row.className='flex items-center gap-2 p-2 rounded-xl border border-white/10 bg-[#181C26]';
             const safe=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            row.innerHTML='<img src="'+safe(item.thumbnail)+'" alt="Audio artwork" class="w-12 h-12 rounded-lg object-cover bg-black/30"/><div class="min-w-0 flex-1"><div class="text-xs font-semibold text-white truncate">'+safe(item.title)+'</div><div class="text-[9px] text-gray-400 truncate">'+safe(item.artist)+' · '+safe(item.provider)+'</div><div class="text-[9px] text-cyan-200">'+safe(item.license?.toUpperCase())+' '+safe(item.licenseVersion)+'</div><a class="text-[9px] text-gray-500 underline" href="'+safe(item.landingUrl)+'" target="_blank" rel="noopener">Source &amp; licence details</a></div><div class="flex flex-col gap-1"><button class="ov-preview rounded-lg bg-white/10 px-2 py-1 text-[10px]">Preview</button><button class="ov-add rounded-lg bg-cyan-400 text-slate-950 px-2 py-1 text-[10px] font-bold">Add</button></div>';
+            row.innerHTML='<img src="'+safe(item.thumbnail)+'" alt="Audio artwork" class="w-12 h-12 rounded-lg object-cover bg-black/30"/><div class="min-w-0 flex-1"><div class="text-xs font-semibold text-white truncate">'+safe(item.title)+'</div><div class="text-[9px] text-gray-400 truncate">'+safe(item.artist)+' · '+safe(item.provider)+'</div><div class="text-[9px] text-cyan-200">'+safe(item.license?.toUpperCase())+' '+safe(item.licenseVersion)+'</div><a class="text-[9px] text-gray-500 underline" href="'+safe(item.landingUrl)+'" target="_blank" rel="noopener">Source &amp; licence details</a></div><div class="flex flex-col gap-1"><button class="ov-fav rounded-lg bg-white/10 px-2 py-1 text-[10px]" title="Save favourite">'+(isFav(item)?'★':'☆')+'</button><button class="ov-preview rounded-lg bg-white/10 px-2 py-1 text-[10px]">Preview</button><button class="ov-add rounded-lg bg-cyan-400 text-slate-950 px-2 py-1 text-[10px] font-bold">Add</button></div>';
+            row.querySelector('.ov-fav').addEventListener('click',()=>{const key=String(item.id||item.title);state.audioLib.favorites=isFav(item)?state.audioLib.favorites.filter(x=>x!==key):[...state.audioLib.favorites,key];localStorage.setItem('nexus_audio_favorites_v1',JSON.stringify(state.audioLib.favorites));renderDrawerBody('Audio');});
             row.querySelector('.ov-preview').addEventListener('click',()=>previewAudioItem(item,false));
             row.querySelector('.ov-add').addEventListener('click',async()=>{const addBtn=row.querySelector('.ov-add');addBtn.disabled=true;addBtn.textContent='Saving…';const playableUrl=await cacheNexusAudio(item);AudioEngine.addAudioClip({title:item.title+' · '+item.license,cat:'Openverse',dur:item.dur,isSong:true,fileUrl:playableUrl});const ac=getSelectedAudioClip();if(ac){ac.cacheId=String(item.id);ac.attribution=item.attribution;ac.license=item.license;ac.licenseUrl=item.licenseUrl;ac.sourceUrl=item.landingUrl;ac.creator=item.artist;}showToast(playableUrl===item.url?'Added; streaming source audio':'Audio saved for offline use');renderTimeline();renderDrawerBody('Audio');});
             rowsList.appendChild(row);
@@ -4593,6 +4597,7 @@
               </div>
             `;
 
+            const favBtn=document.createElement('button');favBtn.type='button';favBtn.className='w-8 h-8 rounded-full bg-white/10 text-amber-300';favBtn.textContent=isFav(item)?'★':'☆';favBtn.title='Favourite';favBtn.addEventListener('click',()=>{const key=String(item.id||item.title);state.audioLib.favorites=isFav(item)?state.audioLib.favorites.filter(x=>x!==key):[...state.audioLib.favorites,key];localStorage.setItem('nexus_audio_favorites_v1',JSON.stringify(state.audioLib.favorites));renderDrawerBody('Audio');});row.querySelector('.btn-aud-preview').parentElement.insertBefore(favBtn,row.querySelector('.btn-aud-preview'));
             row.querySelector('.btn-aud-preview').addEventListener('click', (ev) => {
               ev.stopPropagation();
               previewAudioItem(item, isSongs);
