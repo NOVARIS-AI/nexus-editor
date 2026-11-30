@@ -1813,27 +1813,29 @@
     }
 
     function interpolateKeyframes(base, keyframes, t) {
-      const kfs = Array.isArray(keyframes) ? [...keyframes].sort((a, b) => a.t - b.t) : [];
-      if (!kfs.length) return base;
-      if (t <= kfs[0].t) return { ...base, ...kfs[0] };
-      if (t >= kfs[kfs.length - 1].t) return { ...base, ...kfs[kfs.length - 1] };
-
-      for (let i = 0; i < kfs.length - 1; i++) {
-        const a = kfs[i];
-        const b = kfs[i + 1];
-        if (t >= a.t && t <= b.t) {
+      const kfs = Array.isArray(keyframes) ? [...keyframes].filter(k => Number.isFinite(Number(k.t))).sort((a, b) => a.t - b.t) : [];
+      if (!kfs.length) return { ...base };
+      const properties = ['x', 'y', 'scale', 'rotation', 'opacity'];
+      const result = { ...base };
+      properties.forEach((property) => {
+        const points = kfs.filter(k => Number.isFinite(Number(k[property])));
+        if (!points.length) return;
+        if (t <= points[0].t) { result[property] = Number(points[0][property]); return; }
+        if (t >= points[points.length - 1].t) { result[property] = Number(points[points.length - 1][property]); return; }
+        for (let i = 0; i < points.length - 1; i++) {
+          const a = points[i], b = points[i + 1];
+          if (t < a.t || t > b.t) continue;
           const span = Math.max(0.0001, b.t - a.t);
-          const p = (t - a.t) / span;
-          return {
-            x: a.x + (b.x - a.x) * p,
-            y: a.y + (b.y - a.y) * p,
-            scale: a.scale + (b.scale - a.scale) * p,
-            rotation: a.rotation + (b.rotation - a.rotation) * p,
-            opacity: a.opacity + (b.opacity - a.opacity) * p,
-          };
+          let p = Math.max(0, Math.min(1, (t - a.t) / span));
+          const easing = b.easing || 'linear';
+          if (easing === 'ease-in') p *= p;
+          else if (easing === 'ease-out') p = 1 - (1 - p) * (1 - p);
+          else if (easing === 'ease-in-out') p = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          result[property] = Number(a[property]) + (Number(b[property]) - Number(a[property])) * p;
+          break;
         }
-      }
-      return base;
+      });
+      return result;
     }
 
     function upsertKeyframeAtTime(targetItem, timeSec, customPose = null) {
@@ -2438,7 +2440,9 @@
       pushHistory();
       const maxTrack = state.overlays.reduce((m, o) => Math.max(m, o.trackIndex || 1), 0);
       const start = Number(Math.max(0, Number.isFinite(Number(opts.start)) ? Number(opts.start) : state.currentTime).toFixed(2));
-      const end = Number(Math.min(state.duration, start + (opts.duration || 4)).toFixed(2));
+      const requestedEnd = start + Math.max(0.5, Number(opts.duration) || 4);
+      state.duration = Math.max(state.duration, Math.ceil(requestedEnd));
+      const end = Number(requestedEnd.toFixed(2));
       const ov = {
         id: nextId('ov'),
         kind,
