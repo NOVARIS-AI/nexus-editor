@@ -1194,31 +1194,52 @@
       }
     }
 
+    let audioCatalogRequestSeq=0;
     async function fetchOpenverseItems(query){
-      const u='https://api.openverse.org/v1/audio/?q='+encodeURIComponent(query)+'&license_type=commercial&page_size=24&mature=false';
-      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
+      const u='https://api.openverse.org/v1/audio/?q='+encodeURIComponent(query)+'&license_type=commercial&page_size=30&mature=false';
+      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
       try{
-        const r=await fetch(u,{headers:{Accept:'application/json'},signal:controller.signal});
+        const r=await fetch(u,{headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});
         if(!r.ok)throw new Error('Openverse HTTP '+r.status);
-        const d=await r.json();return (d.results||[]).filter(x=>x.url&&x.thumbnail).map(x=>({id:'ov_'+x.id,title:x.title||'Untitled audio',artist:x.creator||'Unknown creator',cat:(x.genres&&x.genres[0])||x.category||'Audio',dur:Math.max(1,Math.round((x.duration||60000)/1000)),url:x.url,thumbnail:x.thumbnail,landingUrl:x.foreign_landing_url,license:x.license,licenseVersion:x.license_version,licenseUrl:x.license_url,provider:x.provider,attribution:x.attribution}));
+        const d=await r.json();
+        return (d.results||[]).filter(x=>x&&x.url).map(x=>({id:'ov_'+x.id,title:x.title||'Untitled audio',artist:x.creator||'Unknown creator',cat:(x.genres&&x.genres[0])||x.category||'Audio',dur:Math.max(1,Math.round((x.duration||60000)/1000)),url:x.url,thumbnail:x.thumbnail||'',landingUrl:x.foreign_landing_url||'',license:x.license||'unknown',licenseVersion:x.license_version||'',licenseUrl:x.license_url||'',provider:x.provider||'Openverse',attribution:x.attribution||''}));
       }finally{clearTimeout(timeout);}
     }
     async function loadInAppAudioLibrary(force=false){
-      const lib=state.audioLib;if(lib.remoteLoaded||lib.remoteLoading||(!force&&lib.remoteLoadAttempted))return;
-      lib.remoteLoading=true;lib.remoteLoadAttempted=true;lib.remoteLoadError='';if(state.activeTool==='Audio')renderDrawerBody('Audio');
-      try{
-        const [songs,sounds]=await Promise.all([fetchOpenverseItems('instrumental background music'),fetchOpenverseItems('sound effects transition impact')]);
-        lib.remoteSongs=songs;lib.remoteSounds=sounds;lib.remoteResults=songs;lib.remoteLoaded=true;
-        if(!songs.length&&!sounds.length)lib.remoteLoadError='The catalogue returned no tracks. Check your connection and retry.';
-      }catch(e){console.warn('Featured audio library load failed',e);lib.remoteLoadError=e.name==='AbortError'?'Audio catalogue timed out. Please retry.':'Could not connect to the audio catalogue. Check your connection and retry.';}
-      finally{lib.remoteLoading=false;if(state.activeTool==='Audio'){renderDrawerBody('Audio');refreshIcons();}}
+      const lib=state.audioLib;if(lib.remoteLoading||(!force&&(lib.remoteLoaded||lib.remoteLoadAttempted)))return;
+      const requestId=++audioCatalogRequestSeq;
+      lib.remoteLoading=true;lib.remoteLoadAttempted=true;lib.remoteLoadError='';
+      if(state.activeTool==='Audio')renderDrawerBody('Audio');
+      const settled=await Promise.allSettled([fetchOpenverseItems('instrumental background music'),fetchOpenverseItems('sound effects transition impact')]);
+      if(requestId!==audioCatalogRequestSeq)return;
+      const songs=settled[0].status==='fulfilled'?settled[0].value:[];
+      const sounds=settled[1].status==='fulfilled'?settled[1].value:[];
+      lib.remoteSongs=songs;lib.remoteSounds=sounds;lib.remoteResults=songs;
+      lib.remoteLoaded=Boolean(songs.length||sounds.length);
+      const failures=settled.filter(x=>x.status==='rejected');
+      lib.remoteLoadError=(!songs.length&&!sounds.length)
+        ? (failures.some(x=>x.reason?.name==='AbortError')?'Audio catalogue timed out. Please retry.':'Could not load the audio catalogue. Check your connection and retry.')
+        : (failures.length?'Some audio categories could not load. The available tracks are shown below.':'');
+      lib.remoteLoading=false;
+      if(state.activeTool==='Audio'){renderDrawerBody('Audio');refreshIcons();}
     }
     async function searchOpenverseAudio(query){
-      const lib=state.audioLib;const tabAtStart=lib.tab;lib.remoteLoading=true;lib.remoteLoadError='';lib.remoteQuery=query;
+      const lib=state.audioLib;const tabAtStart=lib.tab;const requestId=++audioCatalogRequestSeq;
+      lib.remoteLoading=true;lib.remoteLoadError='';lib.remoteQuery=query;
       if(state.activeTool==='Audio')renderDrawerBody('Audio');
-      try{const found=await fetchOpenverseItems(query);if(tabAtStart==='Songs')lib.remoteSongs=found;else lib.remoteSounds=found;lib.remoteResults=found;if(!found.length)lib.remoteLoadError='No open-licensed tracks matched that search.';}
-      catch(e){console.warn('Open audio search failed',e);lib.remoteLoadError=e.name==='AbortError'?'Search timed out. Please try again.':'Audio search is temporarily unavailable.';}
-      finally{lib.remoteLoading=false;if(state.activeTool==='Audio'){renderDrawerBody('Audio');refreshIcons();}}
+      try{
+        const found=await fetchOpenverseItems(query);
+        if(requestId!==audioCatalogRequestSeq)return;
+        if(tabAtStart==='Songs')lib.remoteSongs=found;else lib.remoteSounds=found;
+        lib.remoteResults=found;
+        if(!found.length)lib.remoteLoadError='No open-licensed tracks matched that search.';
+      }catch(e){
+        if(requestId!==audioCatalogRequestSeq)return;
+        console.warn('Open audio search failed',e);
+        lib.remoteLoadError=e.name==='AbortError'?'Search timed out. Please try again.':'Audio search is temporarily unavailable.';
+      }finally{
+        if(requestId===audioCatalogRequestSeq){lib.remoteLoading=false;if(state.activeTool==='Audio'){renderDrawerBody('Audio');refreshIcons();}}
+      }
     }
 
     const NEXUS_AUDIO_DB='nexus_audio_assets_v1';
