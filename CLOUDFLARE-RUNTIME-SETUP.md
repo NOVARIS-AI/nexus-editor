@@ -30,6 +30,7 @@ Add these as variables (the Supabase URL and public key are public app configura
 | `CLOUDFLARE_STREAM_CUSTOMER_CODE` | Stream playback customer code |
 | `NEXUS_WORKER_URL` | HTTPS URL of the separate NEXUS AI Worker |
 | `NEXUS_APP_ORIGIN` | Set to the final app origin after the custom domain is attached |
+| `NEXUS_CF_VISION_ACCEPTED` | Set to `true` only after the account owner accepts the Meta licence and acceptable-use policy for Llama 3.2 Vision |
 
 The following optional engine pairs can be added when those services are available:
 
@@ -112,3 +113,12 @@ The AI Director production pipeline is split into local editor work and optional
 5. Only after those checks should the owner authorize merging and production deployment. Do not treat a Vercel preview check or an open pull request as a production release.
 
 Never copy provider secrets into the repository, project JSON, Android bundle, or `VITE_*` browser variables.
+
+
+## NEXUS Editor visual analysis and cloud media
+
+The exported editor samples up to six frames from imported video clips and sends those still frames to the Cloudflare Workers AI vision model `@cf/meta/llama-3.2-11b-vision-instruct`. This is frame-based visual understanding, not continuous playback analysis or audio analysis.
+
+Before enabling it, the Cloudflare account owner must review and accept the model's [Meta licence](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE) and [Acceptable Use Policy](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY). Cloudflare requires an initial model request with `prompt: "agree"`; the account owner must perform that acceptance themselves. After acceptance, set the Worker variable `NEXUS_CF_VISION_ACCEPTED=true`. The application deliberately does not accept legal terms on the owner's behalf.
+
+Cloud media backup uses the existing `SUPABASE_URL` and encrypted `SUPABASE_SERVICE_ROLE_KEY`. On the first upload, the server creates a private Storage bucket named `nexus-editor-media` if it does not already exist. The editor uploads image/video assets up to 50 MB, stores only their private object paths in the local project draft, and requests short-lived signed playback URLs when restoring a project. The service-role key remains server-side and is never sent to the browser. If the Supabase values are missing, local editing still works and the editor reports that cloud backup is unavailable.
