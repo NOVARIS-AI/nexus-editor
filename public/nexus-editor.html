@@ -1852,6 +1852,7 @@
       const existingIdx = targetItem.keyframes.findIndex((k) => Math.abs(k.t - tRounded) <= 0.06);
       const entry = {
         t: tRounded,
+        easing: targetItem.keyframes[existingIdx >= 0 ? existingIdx : Math.max(0, targetItem.keyframes.length - 1)]?.easing || 'linear',
         x: Number(pose.x),
         y: Number(pose.y),
         scale: Number(pose.scale),
@@ -4149,8 +4150,14 @@
                 </div>
               </div>
 
+              <div class="rounded-xl bg-[#181C26] border border-white/10 p-2 flex items-center justify-between gap-2">
+                <div><p class="text-[10px] font-bold text-white">Motion easing</p><p class="text-[9px] text-gray-400">Controls movement into the next keyframe</p></div>
+                <select id="kfEasingSelect" class="bg-[#0E1117] border border-white/10 rounded-lg px-2 py-1.5 text-[10px] text-cyan-300">
+                  <option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option>
+                </select>
+              </div>
               <div class="space-y-1.5">
-                <p class="text-[10px] font-semibold text-gray-400">Timeline Keyframes (Tap to seek, delete button to remove)</p>
+                <p class="text-[10px] font-semibold text-gray-400">Timeline Keyframes (Tap to seek, drag diamonds on timeline, Alt+tap to remove)</p>
                 ${
                   kfs.length
                     ? kfs.map((k, idx) => `
@@ -4213,6 +4220,19 @@
             if (el) el.addEventListener('input', syncPoseSliders);
           });
 
+          const easingSelect = body.querySelector('#kfEasingSelect');
+          if (easingSelect) {
+            const currentKf = kfs.find(k => Math.abs(k.t - state.currentTime) <= 0.06) || kfs[kfs.length - 1];
+            easingSelect.value = currentKf?.easing || 'linear';
+            easingSelect.addEventListener('change', () => {
+              pushHistory();
+              const targetKf = kfs.find(k => Math.abs(k.t - state.currentTime) <= 0.06) || kfs[kfs.length - 1];
+              if (targetKf) targetKf.easing = easingSelect.value;
+              renderCanvasFrame();
+              renderTimeline();
+              showToast('Keyframe easing updated');
+            });
+          }
           body.querySelectorAll('.kf-seek-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
               const tVal = Number(btn.dataset.kfSeek);
