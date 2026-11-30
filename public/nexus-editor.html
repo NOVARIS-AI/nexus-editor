@@ -4831,11 +4831,15 @@
             setPlaying(false);
           }
 
-          const activeClip = state.clips.find((c) => state.currentTime >= c.start && state.currentTime <= c.end);
-          if (activeClip && activeClip.mediaId && mediaRegistry.has(activeClip.mediaId)) {
-            const reg = mediaRegistry.get(activeClip.mediaId);
-            if (reg.type === 'video' && reg.el) {
-              const targetT = Math.max(0, (state.currentTime - activeClip.start) * (activeClip.speed || 1));
+          const activeVideoIds = new Set();
+          state.clips
+            .filter((clip) => state.currentTime >= clip.start && state.currentTime < clip.end)
+            .forEach((clip) => {
+              if (!clip.mediaId) return;
+              const reg = mediaRegistry.get(clip.mediaId);
+              if (!reg || reg.type !== 'video' || !reg.el) return;
+              activeVideoIds.add(clip.mediaId);
+              const targetT = Math.max(0, (state.currentTime - clip.start) * (clip.speed || 1));
               if (targetT < (reg.el.duration || 999)) {
                 if (reg.el.paused) {
                   try { reg.el.currentTime = targetT; } catch (_e) {}
@@ -4844,8 +4848,10 @@
                   try { reg.el.currentTime = targetT; } catch (_e) {}
                 }
               } else if (!reg.el.paused) reg.el.pause();
-            }
-          }
+            });
+          mediaRegistry.forEach((reg, id) => {
+            if (reg && reg.type === 'video' && reg.el && !activeVideoIds.has(id) && !reg.el.paused) reg.el.pause();
+          });
 
           AudioEngine.syncAtTime(state.currentTime, true);
 
