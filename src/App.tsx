@@ -4348,7 +4348,7 @@ export default function App() {
         <p className="ai-studio-disclaimer"><CheckCircle2 size={15}/> The asset checklist is rebuilt for each prompt from the current project media. Nothing is generated, sourced or placed on the timeline until you approve the plan.</p>
       </section>}
 
-      {page === "editor" && <section className="editor-fullscreen nexus-studio-page">
+      {String(page) === "editor" && <section className="editor-fullscreen nexus-studio-page">
         <header className="editor-topbar">
           <button className="editor-back" onClick={()=>{if(editorView==="dashboard"){setPage("home");}else if(editorView==="workspace"){setEditorView("dashboard");}else{setEditorView("workspace");}}}><ArrowLeft size={18}/><span>{editorView==="dashboard"?"HOME":editorView==="workspace"?"STUDIO":"BACK"}</span></button>
           <div className="editor-project-title"><img className="nexus-editor-brand-mark" src="/nexus-mark.svg" alt="NEXUS logo"/><span><b>{projectName}</b><small>{editorView==="dashboard"?"Project dashboard":editorView==="workspace"?"Editing workspace":editorView==="import"?"Media library":"Export project"} · {draftSaveStatus}</small></span></div>
