@@ -1,5 +1,4 @@
 import { getTimelineShortcutAction } from "./editor/timeline-shortcuts";
-import { extractVideoFilmstripFrames } from "./editor/media-engine";
 import { planLiveEditInstruction } from "./editor/live-edit-planner";
 import { getVoiceFxSettings } from "./editor/audio-processing";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
