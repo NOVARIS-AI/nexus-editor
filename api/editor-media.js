@@ -87,6 +87,10 @@ export default async function editorMedia(request,env){
   if(!allowedOrigin(request))return json({error:"This app origin is not allowed."},403,headers);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   const url=new URL(request.url),action=url.searchParams.get("action")||"";
+  if(request.method==="GET"&&action==="status"){
+    const storage=config(env);
+    return json({visionAvailable:Boolean(env.AI)&&String(env.NEXUS_CF_VISION_ACCEPTED||"").toLowerCase()==="true",visionModel:String(env.NEXUS_CF_VISION_MODEL||"@cf/meta/llama-3.2-11b-vision-instruct"),storageAvailable:Boolean(storage.url&&storage.key),storageProvider:"Supabase Storage",maxUploadBytes:52428800},200,headers);
+  }
   if(request.method==="GET"&&action==="sign")return sign(request,env).then(r=>{const h=new Headers(r.headers);Object.entries(headers).forEach(([k,v])=>h.set(k,v));return new Response(r.body,{status:r.status,headers:h});});
   if(request.method==="POST"&&action==="analyse"){
     if(!rateLimit(request,12))return json({error:"Visual analysis is temporarily rate-limited. Try again in a few minutes."},429,headers);
