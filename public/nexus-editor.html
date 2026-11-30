@@ -836,6 +836,41 @@
       captureAt(0);
     }
 
+    let filmstripRequestSequence = 0;
+    window.addEventListener('message', (event) => {
+      if (event.origin !== location.origin) return;
+      const data = event.data || {};
+      if (!['nexus-editor:filmstrip-result', 'nexus-editor:filmstrip-error'].includes(data.type)) return;
+      const entry = Array.from(mediaRegistry.values()).find((item) => item && item.filmstripRequestId === data.requestId);
+      if (!entry) return;
+      entry.filmstripRequestId = null;
+      if (data.type === 'nexus-editor:filmstrip-result' && Array.isArray(data.frames) && data.frames.length) {
+        entry.thumbnails = data.frames.filter((frame) => typeof frame === 'string' && frame.startsWith('data:image/')).slice(0, 64);
+        renderTimeline();
+      } else if (data.error) {
+        console.warn('NEXUS filmstrip engine:', data.error);
+      }
+    });
+
+    function requestEngineFilmstrip(entry, file) {
+      if (!entry || entry.type !== 'video' || !file || window.parent === window) return;
+      const requestId = 'filmstrip_' + entry.id + '_' + (++filmstripRequestSequence);
+      entry.filmstripRequestId = requestId;
+      try {
+        window.parent.postMessage({
+          type: 'nexus-editor:extract-filmstrip',
+          requestId,
+          name: entry.name || 'nexus-video.mp4',
+          mimeType: file.type || 'video/mp4',
+          duration: entry.duration || 5,
+          file
+        }, location.origin);
+      } catch (error) {
+        entry.filmstripRequestId = null;
+        console.warn('NEXUS filmstrip bridge unavailable:', error);
+      }
+    }
+
     function attachMediaElementEvents(entry) {
       if (!entry || !entry.el || entry._eventsAttached) return;
       entry._eventsAttached = true;
@@ -856,6 +891,7 @@
               }
             });
             renderTimeline();
+            requestEngineFilmstrip(entry, entry.file);
           }
         });
         el.addEventListener('loadeddata', () => { repaintMediaViews(); captureVideoThumbnails(entry); }, { once: true });
@@ -873,7 +909,7 @@
       const url = URL.createObjectURL(file);
       const isVideo = file.type.startsWith('video/');
       const el = isVideo ? document.createElement('video') : new Image();
-      const entry = { id, url, el, type: isVideo ? 'video' : 'image', name: file.name, duration: 5, thumbnails: [] };
+      const entry = { id, url, el, file, type: isVideo ? 'video' : 'image', name: file.name, duration: 5, thumbnails: [] };
       attachMediaElementEvents(entry);
       mediaRegistry.set(id, entry);
       el.src = url;
@@ -4262,11 +4298,12 @@
           const url = URL.createObjectURL(record.blob);
           const isVideo = record.type === 'video' || String(record.blob.type || '').startsWith('video/');
           const el = isVideo ? document.createElement('video') : new Image();
-          const entry = { id: asset.id, url, el, type: isVideo ? 'video' : 'image', name: record.name || asset.name || 'Media', duration: Number(record.duration || asset.duration) || 5, thumbnails: [], localSaved: true, cloudPath: asset.cloudPath || '' };
+          const entry = { id: asset.id, url, el, file: record.blob, type: isVideo ? 'video' : 'image', name: record.name || asset.name || 'Media', duration: Number(record.duration || asset.duration) || 5, thumbnails: [], localSaved: true, cloudPath: asset.cloudPath || '' };
           attachMediaElementEvents(entry);
           mediaRegistry.set(asset.id, entry);
           el.src = url;
           if (isVideo) el.load();
+          if (isVideo) requestEngineFilmstrip(entry, record.blob);
           restored = true;
         }
       } catch (_error) {
@@ -4307,7 +4344,13 @@
           attachMediaElementEvents(entry);
           mediaRegistry.set(asset.id,entry);
           el.src=data.url;
-          if(isVideo) el.load();
+          if(isVideo) {
+            el.load();
+            fetch(data.url, { headers: { Accept: 'video/*' } }).then((response) => {
+              if (!response.ok) throw new Error('Cloud video could not be read for thumbnails.');
+              return response.blob();
+            }).then((blob) => requestEngineFilmstrip(entry, blob)).catch(() => {});
+          }
           restored=true;
         } catch(_error) {}
       }
