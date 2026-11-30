@@ -4172,7 +4172,8 @@
         "Available songs: " + JSON.stringify(AUDIO_SONGS.map(function(item) { return { title: item.title, category: item.cat, bpm: item.bpm, duration: item.dur }; })),
         "Available sound effects: " + JSON.stringify(AUDIO_SOUNDS.map(function(item) { return { title: item.title, category: item.cat, duration: item.dur, mode: item.mode }; }))
       ].join("\n");
-      const response = await fetch("/api/nexus-worker", {
+      const apiUrl = location.protocol === "capacitor:" || location.hostname === "localhost" ? "https://nexus-studio-app.schoolershubit5.workers.dev/api/nexus-worker" : "/api/nexus-worker";
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify({ task: "text", prompt: promptForModel }),
