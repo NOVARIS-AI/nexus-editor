@@ -767,6 +767,7 @@
       renderAll();
       updateUndoRedoButtons();
       if (Array.isArray(parsed.mediaAssets) && parsed.mediaAssets.length) restoreCloudMediaAssets(parsed.mediaAssets);
+      if (Array.isArray(state.overlays) && state.overlays.some((overlay) => overlay.cloudPath)) restoreCloudOverlayAssets(state.overlays);
     }
 
     function refreshIcons() {
@@ -4186,6 +4187,18 @@
         } catch(_error) {}
       }
       if(restored){renderAll();showToast("Cloud media restored");}
+    }
+    async function restoreCloudOverlayAssets(overlays) {
+      let changed = false;
+      for (const overlay of overlays) {
+        if (!overlay || !overlay.cloudPath) continue;
+        try {
+          const response = await fetch(editorMediaApi("sign") + "&path=" + encodeURIComponent(overlay.cloudPath), { headers: { "Accept": "application/json" } });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data.url) { overlay.mediaUrl = data.url; changed = true; }
+        } catch (_error) {}
+      }
+      if (changed) renderAll();
     }
     let latestVideoAnalysis = "";
     async function requestBackendVideoAnalysis(prompt) {
