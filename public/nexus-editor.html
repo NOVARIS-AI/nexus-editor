@@ -659,7 +659,7 @@
       effect: { id: 0, intensity: 75, speed: 1, cat: 'All', search: '' },
       adjust: { brightness: 0, contrast: 0, saturation: 0, exposure: 0, temperature: 0, vignette: 0, sharpen: 0 },
       sticker: { cat: 'All', search: '' },
-      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteLoading: false, remoteQuery: '' },
+      audioLib: { tab: 'Songs', cat: 'All', search: '', remoteResults: [], remoteSongs: [], remoteSounds: [], remoteLoading: false, remoteLoaded: false, remoteQuery: '' },
       settings: { snap: true, keyframes: true, sfx: true, ripple: true, zoom: 1 },
       timelineMarkers: [],
       trackControls: {
@@ -1194,7 +1194,18 @@
       }
     }
 
-    async function searchOpenverseAudio(query){const lib=state.audioLib;lib.remoteLoading=true;lib.remoteQuery=query;renderDrawerBody('Audio');try{const u='https://api.openverse.org/v1/audio/?q='+encodeURIComponent(query)+'&license_type=commercial&page_size=24&mature=false';const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();lib.remoteResults=(d.results||[]).filter(x=>x.url&&x.thumbnail).map(x=>({id:'ov_'+x.id,title:x.title||'Untitled audio',artist:x.creator||'Unknown creator',cat:(x.genres&&x.genres[0])||x.category||'Audio',dur:Math.max(1,Math.round((x.duration||60000)/1000)),url:x.url,thumbnail:x.thumbnail,landingUrl:x.foreign_landing_url,license:x.license,licenseVersion:x.license_version,licenseUrl:x.license_url,provider:x.provider,attribution:x.attribution}));if(!lib.remoteResults.length)showToast('No open-licensed tracks found');}catch(e){console.warn('Open audio search failed',e);lib.remoteResults=[];showToast('Open audio catalogue unavailable');}finally{lib.remoteLoading=false;renderDrawerBody('Audio');refreshIcons();}}
+    async function fetchOpenverseItems(query){
+      const u='https://api.openverse.org/v1/audio/?q='+encodeURIComponent(query)+'&license_type=commercial&page_size=24&mature=false';
+      const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('Openverse HTTP '+r.status);
+      const d=await r.json();return (d.results||[]).filter(x=>x.url&&x.thumbnail).map(x=>({id:'ov_'+x.id,title:x.title||'Untitled audio',artist:x.creator||'Unknown creator',cat:(x.genres&&x.genres[0])||x.category||'Audio',dur:Math.max(1,Math.round((x.duration||60000)/1000)),url:x.url,thumbnail:x.thumbnail,landingUrl:x.foreign_landing_url,license:x.license,licenseVersion:x.license_version,licenseUrl:x.license_url,provider:x.provider,attribution:x.attribution}));
+    }
+    async function loadInAppAudioLibrary(){
+      const lib=state.audioLib;if(lib.remoteLoaded||lib.remoteLoading)return;lib.remoteLoading=true;renderDrawerBody('Audio');
+      try{const [songs,sounds]=await Promise.all([fetchOpenverseItems('instrumental background music'),fetchOpenverseItems('sound effects transition impact')]);lib.remoteSongs=songs;lib.remoteSounds=sounds;lib.remoteResults=songs;lib.remoteLoaded=true;}
+      catch(e){console.warn('Featured audio library load failed',e);showToast('Could not preload the audio library; try again');}
+      finally{lib.remoteLoading=false;renderDrawerBody('Audio');refreshIcons();}
+    }
+    async function searchOpenverseAudio(query){const lib=state.audioLib;lib.remoteLoading=true;lib.remoteQuery=query;renderDrawerBody('Audio');try{const found=await fetchOpenverseItems(query);if(lib.tab==='Songs')lib.remoteSongs=found;else lib.remoteSounds=found;lib.remoteResults=found;if(!found.length)showToast('No open-licensed tracks found');}catch(e){console.warn('Open audio search failed',e);showToast('Open audio catalogue unavailable');}finally{lib.remoteLoading=false;renderDrawerBody('Audio');refreshIcons();}}
 
     function audioArtworkData(item,isSong){
       const palette=isSong?({Afrobeat:['#f59e0b','#e11d48','#431407'],Phonk:['#d946ef','#4c1d95','#111827'],Vlog:['#fde047','#f97316','#be185d'],Electronic:['#22d3ee','#2563eb','#312e81'],Chill:['#fb7185','#fbbf24','#0e7490'],'Hip-Hop':['#52525b','#18181b','#b45309'],Cinematic:['#fbbf24','#7c2d12','#111827']}[item.cat]||['#06b6d4','#4f46e5','#111827']):({Impact:['#f97316','#be123c','#111827'],Transition:['#06b6d4','#4338ca','#111827'],Magic:['#a78bfa','#7e22ce','#111827'],Ambience:['#34d399','#0f766e','#111827']}[item.cat]||['#0ea5e9','#7c3aed','#111827']);
@@ -4513,11 +4524,13 @@
         });
 
         const rowsList = body.querySelector('#audioRowsList');
-        body.querySelector('#btnOpenverseSearch')?.addEventListener('click',()=>{const q=body.querySelector('#audioSearchInput')?.value?.trim()||'music';state.audioLib.search=q;searchOpenverseAudio(q);});
+        body.querySelector('#btnOpenverseSearch')?.addEventListener('click',()=>{const q=body.querySelector('#audioSearchInput')?.value?.trim()||(isSongs?'instrumental music':'sound effects');state.audioLib.search=q;searchOpenverseAudio(q);});
+        if(!state.audioLib.remoteLoaded&&!state.audioLib.remoteLoading)loadInAppAudioLibrary();
+        const inAppAudioList=isSongs?state.audioLib.remoteSongs:state.audioLib.remoteSounds;
         if(state.audioLib.remoteLoading){rowsList.innerHTML='<div class="py-6 text-center text-xs text-cyan-200">Searching open-licensed audio…</div>';}
-        else if(state.audioLib.remoteResults.length){
+        else if(inAppAudioList.length){
           rowsList.innerHTML='';
-          state.audioLib.remoteResults.forEach(item=>{
+          inAppAudioList.forEach(item=>{
             const row=document.createElement('div');row.className='flex items-center gap-2 p-2 rounded-xl border border-white/10 bg-[#181C26]';
             const safe=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             row.innerHTML='<img src="'+safe(item.thumbnail)+'" alt="Audio artwork" class="w-12 h-12 rounded-lg object-cover bg-black/30"/><div class="min-w-0 flex-1"><div class="text-xs font-semibold text-white truncate">'+safe(item.title)+'</div><div class="text-[9px] text-gray-400 truncate">'+safe(item.artist)+' · '+safe(item.provider)+'</div><div class="text-[9px] text-cyan-200">'+safe(item.license?.toUpperCase())+' '+safe(item.licenseVersion)+'</div><a class="text-[9px] text-gray-500 underline" href="'+safe(item.landingUrl)+'" target="_blank" rel="noopener">Source &amp; licence details</a></div><div class="flex flex-col gap-1"><button class="ov-preview rounded-lg bg-white/10 px-2 py-1 text-[10px]">Preview</button><button class="ov-add rounded-lg bg-cyan-400 text-slate-950 px-2 py-1 text-[10px] font-bold">Add</button></div>';
