@@ -10,6 +10,78 @@ export function getFilmstripFrameCount(durationSeconds: number, performanceTier:
   return Math.max(12, Math.min(limit, Math.ceil(safeDuration * 0.75)));
 }
 
+async function extractNativeVideoFilmstripFrames(file: File, sourceStart: number, sourceEnd: number, count: number): Promise<string[]> {
+  const video = document.createElement("video");
+  const objectUrl = URL.createObjectURL(file);
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+  video.src = objectUrl;
+  const frames: string[] = [];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("Native video metadata timed out")), 12000);
+      video.addEventListener("loadedmetadata", () => { window.clearTimeout(timer); resolve(); }, { once: true });
+      video.addEventListener("error", () => { window.clearTimeout(timer); reject(new Error("Native video decoder could not open this file")); }, { once: true });
+      video.load();
+    });
+    const width = 112;
+    const height = Math.max(48, Math.min(180, Math.round(width * (video.videoHeight || 9) / Math.max(1, video.videoWidth || 16))));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context || !video.videoWidth || !video.videoHeight) return [];
+    const span = Math.max(0.04, Math.min(sourceEnd, video.duration) - Math.max(0, sourceStart));
+    for (let index = 0; index < count; index++) {
+      const timestamp = Math.max(0, Math.min(video.duration - 0.06, sourceStart + span * ((index + 0.5) / count)));
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(() => reject(new Error("Native video frame seek timed out")), 5000);
+          const onSeeked = () => {
+            window.clearTimeout(timer);
+            video.removeEventListener("error", onError);
+            // Allow the WebView compositor one paint after the seek completes.
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          };
+          const onError = () => {
+            window.clearTimeout(timer);
+            video.removeEventListener("seeked", onSeeked);
+            reject(new Error("Native video frame decode failed"));
+          };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          video.currentTime = timestamp;
+        });
+        if (video.readyState < 2 || !video.videoWidth) continue;
+        context.drawImage(video, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let total = 0;
+        let totalSquared = 0;
+        const samples = Math.max(1, Math.floor(pixels.length / 4));
+        for (let p = 0; p < pixels.length; p += 4) {
+          const luminance = pixels[p] * 0.2126 + pixels[p + 1] * 0.7152 + pixels[p + 2] * 0.0722;
+          total += luminance;
+          totalSquared += luminance * luminance;
+        }
+        const mean = total / samples;
+        const variance = Math.max(0, totalSquared / samples - mean * mean);
+        if (mean > 4 || variance > 5) frames.push(canvas.toDataURL("image/jpeg", 0.74));
+      } catch {
+        // Skip only the failed timestamp; later frames may still decode.
+      }
+    }
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    try { video.load(); } catch {}
+    URL.revokeObjectURL(objectUrl);
+  }
+  return frames;
+}
+
 export async function extractVideoFilmstripFrames(
   file: File,
   clipDuration: number,
@@ -46,18 +118,48 @@ export async function extractVideoFilmstripFrames(
   const outputContext = outputCanvas.getContext("2d");
   if (!outputContext) throw new Error("Canvas rendering is unavailable");
   const frames: string[] = [];
+  let decodedNonBlackFrames = 0;
 
   for await (const result of sink.canvasesAtTimestamps(timestamps)) {
-    if (!result) continue;
+    if (!result?.canvas) continue;
     const source = result.canvas;
-    if (!source) continue;
     const width = 112;
     const height = Math.max(48, Math.min(180, Math.round(width * source.height / Math.max(1, source.width))));
     outputCanvas.width = width;
     outputCanvas.height = height;
     outputContext.drawImage(source, 0, 0, width, height);
+    // Mediabunny can occasionally yield an allocated but unpainted canvas on
+    // Android WebView. Detect a uniformly empty frame before accepting it.
+    let looksDecoded = true;
+    try {
+      const pixels = outputContext.getImageData(0, 0, width, height).data;
+      let total = 0;
+      let totalSquared = 0;
+      const samples = Math.max(1, Math.floor(pixels.length / 4));
+      for (let p = 0; p < pixels.length; p += 4) {
+        const luminance = (pixels[p] * 0.2126 + pixels[p + 1] * 0.7152 + pixels[p + 2] * 0.0722);
+        total += luminance;
+        totalSquared += luminance * luminance;
+      }
+      const mean = total / samples;
+      const variance = Math.max(0, totalSquared / samples - mean * mean);
+      looksDecoded = mean > 4 || variance > 5;
+    } catch {
+      // If pixel inspection is blocked, retain the decoded frame.
+    }
+    if (looksDecoded) decodedNonBlackFrames++;
     frames.push(outputCanvas.toDataURL("image/jpeg", 0.74));
     if (frames.length % 8 === 0) onProgress?.([...frames]);
+  }
+
+  // If the decoder returned only black/empty canvases, retry with the browser's
+  // native video decoder. This is especially important on Android WebView.
+  if (!frames.length || decodedNonBlackFrames === 0) {
+    const nativeFrames = await extractNativeVideoFilmstripFrames(file, start - firstTimestamp, end - firstTimestamp, count);
+    if (nativeFrames.length) {
+      onProgress?.([...nativeFrames]);
+      return nativeFrames;
+    }
   }
   onProgress?.([...frames]);
   return frames;
