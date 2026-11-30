@@ -1107,3 +1107,432 @@ body .nexus-text-overlay[contenteditable="true"]{
   .nexus-shell .nexus-mobile-tool-dock::-webkit-scrollbar,
   .nexus-shell .editor-tool-dock::-webkit-scrollbar{display:none!important}
 }
+
+
+/* Immersive mobile editing: the preview remains visible while the selected tool
+   takes over the rest of the editor. This is a layout mode, not a floating drawer. */
+@media (max-width:760px){
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .editor-screen{
+    grid-template-rows:minmax(150px,26dvh) 0 0 0!important;
+    min-height:0!important;
+    overflow:visible!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .editor-preview-zone{
+    min-height:150px!important;
+    height:26dvh!important;
+    max-height:26dvh!important;
+    flex:none!important;
+    padding:5px 10px!important;
+    overflow:hidden!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .editor-preview-frame{
+    max-height:23dvh!important;
+    min-height:120px!important;
+    width:auto!important;
+    max-width:100%!important;
+    margin:auto!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .editor-timeline-zone,
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .timeline-panel,
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .editor-tool-dock,
+  body:has(> .nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-mobile-tool-dock{
+    display:none!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+  }
+
+  /* The portal is flattened into the editor surface: no floating card, outline,
+     rounded drawer, drag handle or shadow. Its header and content become one tool. */
+  body>.nexus-mobile-tool-sheet[data-immersive="true"]:not(.is-closed){
+    position:fixed!important;
+    top:calc(26dvh + 72px)!important;
+    right:0!important;
+    bottom:0!important;
+    left:0!important;
+    width:100vw!important;
+    max-width:100vw!important;
+    max-height:none!important;
+    min-height:0!important;
+    height:auto!important;
+    box-sizing:border-box!important;
+    display:flex!important;
+    flex-direction:column!important;
+    gap:0!important;
+    margin:0!important;
+    padding:0 0 env(safe-area-inset-bottom)!important;
+    overflow:hidden!important;
+    border:0!important;
+    border-top:1px solid rgba(255,255,255,.07)!important;
+    border-radius:0!important;
+    background:linear-gradient(180deg,#17171c 0%,#111216 100%)!important;
+    box-shadow:none!important;
+    z-index:10020!important;
+    transform:none!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-sheet-drag-handle{display:none!important}
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-head{
+    position:relative!important;
+    flex:0 0 48px!important;
+    min-height:48px!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:12px!important;
+    padding:0 15px!important;
+    margin:0!important;
+    border:0!important;
+    border-bottom:1px solid rgba(255,255,255,.09)!important;
+    border-radius:0!important;
+    background:rgba(255,255,255,.018)!important;
+    box-shadow:none!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-head b{
+    font-size:14px!important;
+    letter-spacing:.02em!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-head>button:last-child{
+    min-height:32px!important;
+    padding:5px 12px!important;
+    border:0!important;
+    border-radius:999px!important;
+    background:rgba(198,164,255,.16)!important;
+    color:#eadcff!important;
+    font-size:12px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-body{
+    display:flex!important;
+    flex:1 1 auto!important;
+    flex-direction:column!important;
+    min-height:0!important;
+    height:100%!important;
+    width:100%!important;
+    max-width:100%!important;
+    padding:12px 13px calc(16px + env(safe-area-inset-bottom))!important;
+    margin:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+    touch-action:pan-y!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-browser,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-group{
+    display:flex!important;
+    flex:1 0 auto!important;
+    flex-direction:column!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    max-width:100%!important;
+    overflow:visible!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    padding:0!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-section-head{
+    flex:0 0 auto!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:10px!important;
+    padding:2px 0 5px!important;
+    border:0!important;
+    background:transparent!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-done{display:none!important}
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-search{
+    flex:0 0 auto!important;
+    width:100%!important;
+    min-height:42px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-categories,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-category-strip,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-capcut-tabs,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-capcut-style-categories{
+    display:flex!important;
+    flex-flow:row nowrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:8px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    padding:3px 3px 9px!important;
+    margin:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    white-space:nowrap!important;
+    scrollbar-width:none!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    touch-action:pan-x!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-categories>button,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-category-strip>button,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-capcut-tabs>button,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-capcut-style-categories>button{
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:max-content!important;
+    scroll-snap-align:start!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-grid,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-asset-grid,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-filter-carousel{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    align-content:start!important;
+    gap:10px!important;
+    flex:1 0 auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow:visible!important;
+    padding:2px 0 22px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-tool="filters"][data-immersive="true"] .nexus-filter-carousel{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-grid>button,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-asset-grid>button,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-filter-carousel>button{
+    position:relative!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    justify-content:flex-start!important;
+    gap:5px!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:126px!important;
+    padding:7px!important;
+    border:1px solid rgba(255,255,255,.10)!important;
+    border-radius:12px!important;
+    background:rgba(255,255,255,.045)!important;
+    text-align:left!important;
+    overflow:hidden!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-art{
+    display:block!important;
+    position:relative!important;
+    order:2!important;
+    width:100%!important;
+    height:76px!important;
+    min-height:76px!important;
+    margin:0!important;
+    overflow:hidden!important;
+    border-radius:8px!important;
+    background:linear-gradient(135deg,#24202d,#42334f)!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb img,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb video,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-art img,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-art video{
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    object-fit:cover!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb>i{
+    position:absolute!important;
+    inset:0!important;
+    display:grid!important;
+    place-items:center!important;
+    font-size:28px!important;
+    color:rgba(255,255,255,.76)!important;
+    z-index:0!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb img,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-thumb video{position:relative!important;z-index:1!important}
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-grid>button>b,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-asset-grid>button>b{
+    order:0!important;
+    display:block!important;
+    min-width:0!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:11px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-grid>button>small,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-asset-grid>button>small{
+    order:1!important;
+    font-size:9px!important;
+    opacity:.68!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-intensity{
+    flex:0 0 auto!important;
+    width:100%!important;
+    margin:2px 0 6px!important;
+  }
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-mobile-sheet-body::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-effect-categories::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet[data-immersive="true"] .nexus-creative-category-strip::-webkit-scrollbar{display:none!important}
+
+  /* Text controls are a sibling of the portal; dock them into the same immersive
+     workspace directly beneath the shared preview and the portal's tool heading. */
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-mobile-tool-sheet[data-tool="text"] .nexus-mobile-sheet-body{
+    display:none!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel{
+    position:fixed!important;
+    top:calc(26dvh + 120px)!important;
+    right:0!important;
+    bottom:0!important;
+    left:0!important;
+    z-index:10019!important;
+    display:block!important;
+    width:100vw!important;
+    max-width:100vw!important;
+    min-width:0!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:12px 13px calc(18px + env(safe-area-inset-bottom))!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+    border:0!important;
+    border-radius:0!important;
+    background:linear-gradient(180deg,#17171c 0%,#111216 100%)!important;
+    box-shadow:none!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-capcut-editor{
+    display:flex!important;
+    flex-direction:column!important;
+    gap:12px!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-capcut-fonts,
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-text-preset-grid{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:9px!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    overflow:visible!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-text-preset-tile{
+    min-width:0!important;
+    min-height:92px!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:7px!important;
+    padding:8px!important;
+    border:1px solid rgba(255,255,255,.12)!important;
+    border-radius:12px!important;
+    background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.035))!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-text-preset-thumb{
+    display:grid!important;
+    place-items:center!important;
+    width:100%!important;
+    min-height:54px!important;
+    font-size:25px!important;
+    font-weight:850!important;
+    text-align:center!important;
+    background-color:rgba(255,255,255,.045)!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-animation-thumb{
+    position:relative!important;
+    display:grid!important;
+    place-items:center!important;
+    width:100%!important;
+    min-height:54px!important;
+    overflow:hidden!important;
+    border-radius:9px!important;
+    background:radial-gradient(circle at 50% 50%,rgba(167,123,232,.38),rgba(255,255,255,.045) 72%)!important;
+    color:#fff!important;
+  }
+  body:has(> .nexus-mobile-tool-sheet[data-tool="text"][data-immersive="true"]:not(.is-closed)) .nexus-shell .nexus-capcut-text-panel .nexus-animation-thumb b{
+    display:block!important;
+    font-size:24px!important;
+    font-weight:900!important;
+    text-shadow:0 2px 12px rgba(167,123,232,.8)!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-text-preset-tile small{
+    display:block!important;
+    max-width:100%!important;
+    font-size:10px!important;
+    text-align:center!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-content,
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-animation-content{
+    display:flex!important;
+    flex-direction:column!important;
+    gap:12px!important;
+    min-width:0!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-style-presets{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:9px!important;
+  }
+  .nexus-shell .nexus-capcut-text-panel .nexus-capcut-tabs{
+    position:sticky!important;
+    top:-12px!important;
+    z-index:2!important;
+    background:#17171c!important;
+  }
+}
+
+/* Give every swipe rail a real shrinkable viewport and keep its final item reachable. */
+@media (max-width:760px){
+  .nexus-shell .nexus-capcut-tabs,
+  .nexus-shell .nexus-effect-categories,
+  .nexus-shell .nexus-creative-category-strip,
+  .nexus-shell .nexus-audio-capcut-tabs,
+  .nexus-shell .nexus-capcut-template-row,
+  .nexus-shell .editor-tool-dock,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories,
+  body>.nexus-mobile-tool-sheet .nexus-creative-category-strip,
+  body>.nexus-mobile-tool-sheet .nexus-capcut-tabs{
+    flex-wrap:nowrap!important;
+    max-width:100%!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    touch-action:pan-x!important;
+    scrollbar-width:none!important;
+    scroll-padding-inline:16px!important;
+  }
+  .nexus-shell .nexus-capcut-tabs>button,
+  .nexus-shell .nexus-effect-categories>button,
+  .nexus-shell .nexus-creative-category-strip>button,
+  .nexus-shell .nexus-audio-capcut-tabs>button,
+  .nexus-shell .nexus-capcut-template-row>button,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories>button,
+  body>.nexus-mobile-tool-sheet .nexus-creative-category-strip>button{
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:max-content!important;
+  }
+  .nexus-shell .nexus-capcut-tabs::-webkit-scrollbar,
+  .nexus-shell .nexus-effect-categories::-webkit-scrollbar,
+  .nexus-shell .nexus-creative-category-strip::-webkit-scrollbar,
+  .nexus-shell .nexus-audio-capcut-tabs::-webkit-scrollbar,
+  .nexus-shell .nexus-capcut-template-row::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-effect-categories::-webkit-scrollbar,
+  body>.nexus-mobile-tool-sheet .nexus-creative-category-strip::-webkit-scrollbar{display:none!important}
+}
