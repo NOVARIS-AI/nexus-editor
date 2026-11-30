@@ -55,7 +55,7 @@ export default async function handler(req, res, workerEnv = {}) {
       const query = String(requestUrl.searchParams.get("q") || "instrumental background music").trim().slice(0, 120);
       const page = Math.max(1, Math.min(30, Number(requestUrl.searchParams.get("page") || 1)));
       const pageSize = 16;
-      const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+      const cleanHtml = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
       const normalizeOpenverse = (items, forcedProvider) => (Array.isArray(items) ? items : []).filter(x => x && x.url).map(x => ({
         id: "ov_" + x.id, title: x.title || "Untitled audio", creator: x.creator || "Unknown creator",
         category: (x.genres && x.genres[0]) || x.category || "Audio", duration: x.duration || 60000,
@@ -93,10 +93,10 @@ export default async function handler(req, res, workerEnv = {}) {
           const meta = info.extmetadata || {};
           const license = cleanHtml(meta.LicenseShortName?.value || "");
           const normalized = license.toLowerCase();
-          const allowed = /(^|\\b)(cc0|public domain|cc by(?:-sa)?(?:\\s|$)|cc-by(?:-sa)?)(\\b|$)/i.test(normalized);
-          if (!allowed || /non.?commercial|\\bnd\\b|no derivatives/i.test(normalized)) return [];
+          const allowed = /(^|\b)(cc0|public domain|cc by(?:-sa)?(?:\s|$)|cc-by(?:-sa)?)(\b|$)/i.test(normalized);
+          if (!allowed || /non.?commercial|\bnd\b|no derivatives/i.test(normalized)) return [];
           const creator = cleanHtml(meta.Artist?.value || "Wikimedia Commons contributor");
-          const title = cleanHtml(meta.ObjectName?.value || pageData.title.replace(/^File:/, "").replace(/\\.[^.]+$/, "").replace(/[_]+/g, " "));
+          const title = cleanHtml(meta.ObjectName?.value || pageData.title.replace(/^File:/, "").replace(/\.[^.]+$/, "").replace(/[_]+/g, " "));
           const landing = "https://commons.wikimedia.org/wiki/" + encodeURIComponent(pageData.title.replace(/ /g, "_"));
           return [{ id: "commons_" + pageData.pageid, title, creator, category: "Audio", duration: 60000, url: info.url, foreign_landing_url: landing, license, license_url: cleanHtml(meta.LicenseUrl?.value || landing), provider: "Wikimedia Commons", attribution: creator + " — " + license }];
         });
@@ -122,8 +122,8 @@ export default async function handler(req, res, workerEnv = {}) {
             const lic = licenseUrl.toLowerCase();
             const permitsReuse = lic.includes("creativecommons.org/licenses/by/") || lic.includes("creativecommons.org/publicdomain/") || lic.includes("public domain");
             if (!permitsReuse || lic.includes("by-nc") || lic.includes("by-nd") || lic.includes("non-commercial") || lic.includes("no derivatives")) return null;
-            const files = (md.files || []).filter(file => !file.source && !file.private && /\\.(mp3|ogg|wav|flac)$/i.test(file.name || ""));
-            const audioFile = files.find(file => /\\.mp3$/i.test(file.name)) || files[0];
+            const files = (md.files || []).filter(file => !file.source && !file.private && /\.(mp3|ogg|wav|flac)$/i.test(file.name || ""));
+            const audioFile = files.find(file => /\.mp3$/i.test(file.name)) || files[0];
             if (!audioFile) return null;
             const creator = Array.isArray(doc.creator) ? doc.creator.join(", ") : (doc.creator || "Internet Archive contributor");
             const title = doc.title || doc.identifier;
