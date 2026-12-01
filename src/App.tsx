@@ -1023,6 +1023,13 @@ export default function App() {
     };
   }, [workspaceHasBeenOpened, projectName, clips, textLayers, imageLayers, trackStates, trackMix, aspectRatio, assets, playhead, timelineZoom, previewRatio, timelineCollapsed, editorView, selected]);
   useEffect(() => {
+    const hasWork = clips.length > 0 || textLayers.length > 0 || imageLayers.length > 0 || assets.length > 0;
+    if (page !== "editor" || !hasWork) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [page, clips.length, textLayers.length, imageLayers.length, assets.length]);
+  useEffect(() => {
     const pending = generationJobs.filter(job => !job.id.startsWith("unavailable-") && (job.state === "queued" || job.state === "running"));
     if (!pending.length) return;
     let active = true;
@@ -4113,6 +4120,7 @@ export default function App() {
   }
   function beginNewProject() {
     setWorkspaceHasBeenOpened(true);
+    discardRecoverableDraft();
     setRecoveryDraft(null);
     assets.forEach(item => { if (item.objectUrl) URL.revokeObjectURL(item.objectUrl); });
     setProjectName("Untitled Project"); setAssets([]); setPendingProjectAssets([]);
@@ -4141,6 +4149,8 @@ export default function App() {
     if (save) {
       const saved = await saveCurrentProject();
       if (!saved) return;
+      discardRecoverableDraft();
+      setRecoveryDraft(null);
     }
     setPendingLeaveAction(null);
     if (action.kind === "new") beginNewProject();
@@ -4358,12 +4368,12 @@ export default function App() {
   return <div className={darkMode ? "nexus-shell" : "nexus-shell light"} data-theme={theme}>
     {workspaceSetupVisible && <WorkspaceSetup onComplete={finishWorkspaceSetup} onSkip={skipWorkspaceSetup}/> }
     <aside className="sidebar">
-      <button className="brand-lockup" onClick={() => setPage("home")}><span className="brand-mark">N</span><span className="brand-words">NEXUS<strong>EDITOR</strong></span></button>
+      <button className="brand-lockup" onClick={() => requestPageChange("home")}><span className="brand-mark">N</span><span className="brand-words">NEXUS<strong>EDITOR</strong></span></button>
       <div className="side-caption">WORKSPACE</div>
-      <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={page === item.id ? "nav-item active" : "nav-item"} onClick={() => { setPage(item.id); setAiWorkspaceOpen(false); if (item.id === "editor") setEditorView("dashboard"); }}><Icon size={18}/><span>{item.label}</span>{item.id === "ai" && <i>NEW</i>}</button>; })}</nav>
+      <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={page === item.id ? "nav-item active" : "nav-item"} onClick={() => requestPageChange(item.id)}><Icon size={18}/><span>{item.label}</span>{item.id === "ai" && <i>NEW</i>}</button>; })}</nav>
       <div className="sidebar-bottom">
         <div className="cloud-card"><Cloud size={19}/><b>Your workspace</b><span>Projects saved on this device</span><div className="cloud-meter"><i/></div><small>Local storage · Ready</small></div>
-        <button className="profile-row" onClick={() => setPage("settings")}><span className="avatar">N</span><span><b>Creator workspace</b><small>Personal account</small></span><ChevronDown size={15}/></button>
+        <button className="profile-row" onClick={() => requestPageChange("settings")}><span className="avatar">N</span><span><b>Creator workspace</b><small>Personal account</small></span><ChevronDown size={15}/></button>
       </div>
     </aside>
 
@@ -4868,7 +4878,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
 
       </section>}
 
-      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { setProjectName(name); setPage("editor"); setEditorView("workspace"); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
+      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { projectInput.current?.click(); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
 
       {page === "games" && <GameStudio />}
 
@@ -4890,6 +4900,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
             <div className="theme-options">{themes.map(t => <button key={t.id} className={theme === t.id ? "theme-option selected" : "theme-option"} onClick={() => changeTheme(t.id)} aria-pressed={theme === t.id}><span className="theme-swatches">{t.colors.map((color, i) => <i key={i} style={{ background: color }} />)}</span><span className="theme-option-name">{t.name}</span>{theme === t.id && <Check size={15} className="theme-check" />}</button>)}</div>
           </div>
           <div className="setting-row"><span><b>Workspace storage</b><small>Projects and media remain on this device.</small></span><span className="setting-value">Local</span></div><div className="setting-row"><span><b>Project format</b><small>Portable NEXUS project metadata.</small></span><span className="setting-value">.nexusproj</span></div><div className="about-card"><span className="brand-mark">N</span><div><b>NEXUS EDITOR</b><small>VELTRONIX NEXUS · Creative workspace</small></div></div></div></div></section>}
+      {pendingLeaveAction && <div className="nexus-leave-project-overlay" role="presentation"><section className="nexus-leave-project-dialog" role="dialog" aria-modal="true" aria-labelledby="nexus-leave-title"><div className="nexus-leave-project-icon"><FolderOpen size={22}/></div><span className="eyebrow">PROJECT CHECKPOINT</span><h2 id="nexus-leave-title">{pendingLeaveAction.kind === "new" ? "Start a fresh project?" : "Leave this project?"}</h2><p>{pendingLeaveAction.kind === "new" ? "Save a project backup before clearing this workspace, or start fresh without keeping this edit." : "Your recovery draft is kept on this device. You can save a portable project file before leaving."}</p><div className="nexus-leave-project-actions"><button className="outline-button" onClick={()=>setPendingLeaveAction(null)}>Stay here</button><button className="leave-without-save" onClick={()=>void finishPendingLeave(false)}>{pendingLeaveAction.kind === "new" ? "Start fresh" : "Leave without saving"}</button><button className="gradient-button" onClick={()=>void finishPendingLeave(true)}>Save project &amp; {pendingLeaveAction.kind === "new" ? "start new" : "leave"}</button></div></section></div>}
       {selectedTemplate && <div className="nexus-template-preview-overlay" onClick={() => setSelectedTemplate(null)}><section className="nexus-template-preview" role="dialog" aria-modal="true" aria-label={selectedTemplate.name + " template preview"} onClick={event => event.stopPropagation()}>
         <button className="nexus-template-preview-close" onClick={() => setSelectedTemplate(null)} aria-label="Close template preview"><X size={19}/></button>
         <div className={"nexus-template-preview-art " + selectedTemplate.color} style={{background:selectedTemplate.gradient}}><span>{selectedTemplate.type.toUpperCase()} TEMPLATE</span><b>{selectedTemplate.title}</b><small>{selectedTemplate.subtitle}</small></div>
@@ -4898,7 +4909,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
         </div>
       </section></div>}
       {publishFlowOpen && <Suspense fallback={<div className="nexus-ai-inline">Opening publish workspace…</div>}><PublishFlow projectName={projectName} onClose={()=>setPublishFlowOpen(false)} onRenderVideo={async()=>{const blob=await startVideoExport({returnBlob:true});if(!blob)return null;const extension=blob.type.toLowerCase().includes("mp4")?"mp4":"webm";return new File([blob],makeExportFilename(projectName,extension),{type:blob.type||(extension==="mp4"?"video/mp4":"video/webm")});}} /></Suspense>}
-      {<nav className="nexus-mobile-nav" aria-label="Main navigation">{[{id:"home",label:"Home",icon:Home},{id:"editor",label:"Editor",icon:Clapperboard},{id:"games",label:"Games",icon:Gamepad2},{id:"for-you",label:"For You",icon:Compass},{id:"templates",label:"Templates",icon:Grid2X2},{id:"profile",label:"My Profile",icon:UserCircle}].map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id as Page);setAiWorkspaceOpen(false);if(item.id==="editor")setEditorView("dashboard");}}><Icon size={19}/><span>{item.label}</span></button>;})}</nav>}
+      {<nav className="nexus-mobile-nav" aria-label="Main navigation">{[{id:"home",label:"Home",icon:Home},{id:"editor",label:"Editor",icon:Clapperboard},{id:"games",label:"Games",icon:Gamepad2},{id:"for-you",label:"For You",icon:Compass},{id:"templates",label:"Templates",icon:Grid2X2},{id:"profile",label:"My Profile",icon:UserCircle}].map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>requestPageChange(item.id as Page)}><Icon size={19}/><span>{item.label}</span></button>;})}</nav>}
       <footer className="app-footer"><span>© VELTRONIX NEXUS</span><span>CREATE · EDIT · INSPIRE</span></footer>
     </main>
   </div>;
