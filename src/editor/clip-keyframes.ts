@@ -38,6 +38,26 @@ export function upsertClipPropertyKeyframe(frames: ClipKeyframe[] = [], values: 
   return next.sort((a,b)=>a.time-b.time);
 }
 
+/** Adds a gesture-driven keyframe using CapCut's start-state + changed-state behaviour. */
+export function upsertGestureKeyframe(
+  frames: ClipKeyframe[] = [],
+  base: ClipMotionValues,
+  values: ClipMotionValues,
+  time: number,
+  properties: ClipKeyframeProperty[]
+): ClipKeyframe[] {
+  const selected = [...new Set(properties)];
+  let next = [...frames];
+  if (time > .04) {
+    const missing = selected.filter(property => !next.some(frame => !frame.properties?.length || frame.properties.includes(property)));
+    if (missing.length) {
+      const startValues = evaluateClipKeyframes(base, next, 0);
+      next = upsertClipPropertyKeyframe(next, startValues, 0, missing);
+    }
+  }
+  return upsertClipPropertyKeyframe(next, values, time, selected);
+}
+
 export function toggleClipPropertyKeyframe(frames: ClipKeyframe[] = [], values: ClipMotionValues, time: number, property: ClipKeyframeProperty): ClipKeyframe[] {
   const next = frames.map(frame => ({ ...frame, properties: frame.properties?.length ? [...frame.properties] : [...CLIP_KEYFRAME_PROPERTIES] }));
   const index = next.findIndex(frame => Math.abs(frame.time-time) <= .04 && frame.properties?.includes(property));
