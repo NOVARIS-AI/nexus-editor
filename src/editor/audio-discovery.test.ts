@@ -125,6 +125,58 @@ describe("live multi-source audio discovery", () => {
     expect(response.sources).toHaveLength(6);
   });
 
+  it("uses Internet Archive when Openverse's source directory is unavailable", async () => {
+    const urls: URL[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      urls.push(url);
+      if (url.hostname === "api.openverse.org") {
+        return new Response("service unavailable", { status: 503 });
+      }
+      if (url.pathname === "/advancedsearch.php") {
+        return new Response(JSON.stringify({
+          response: { docs: [{ identifier: "sample-audio", title: "Ambient Track", creator: "Creator", licenseurl: "https://creativecommons.org/licenses/by/4.0/" }] }
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        metadata: { title: "Ambient Track", creator: "Creator", licenseurl: "https://creativecommons.org/licenses/by/4.0/" },
+        files: [{ name: "ambient-track.mp3", format: "MP3", length: "42" }]
+      }), { status: 200 });
+    }));
+
+    const response = await searchOpenverseAudio("ambient", "music", 1);
+    expect(response.sources).toEqual(["Internet Archive"]);
+    expect(response.results).toHaveLength(1);
+    expect(response.results[0].downloadUrl).toContain("archive.org/download/sample-audio/");
+    expect(response.results[0].license).toBe("CC BY");
+    expect(urls.some(url => url.hostname === "archive.org" && url.pathname === "/advancedsearch.php")).toBe(true);
+  });
+
+  it("falls back to Internet Archive when Openverse returns no usable tracks", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify([{ source_name: "empty", display_name: "Empty catalogue" }]), { status: 200 });
+      }
+      if (url.hostname === "archive.org" && url.pathname === "/advancedsearch.php") {
+        return new Response(JSON.stringify({
+          response: { docs: [{ identifier: "backup-audio", title: "Backup Sound", licenseurl: "https://creativecommons.org/publicdomain/zero/1.0/" }] }
+        }), { status: 200 });
+      }
+      if (url.hostname === "archive.org") {
+        return new Response(JSON.stringify({
+          metadata: { title: "Backup Sound", licenseurl: "https://creativecommons.org/publicdomain/zero/1.0/" },
+          files: [{ name: "backup.mp3", format: "MP3" }]
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ page_count: 0, results: [] }), { status: 200 });
+    }));
+
+    const response = await searchOpenverseAudio("backup sound", "sound_effect", 1);
+    expect(response.sources).toEqual(["Internet Archive"]);
+    expect(response.results[0].license).toBe("CC0 / Public Domain");
+  });
+
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
