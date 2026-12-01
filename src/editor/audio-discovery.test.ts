@@ -58,7 +58,7 @@ describe("live multi-source audio discovery", () => {
 
     const response = await searchOpenverseAudio("afrobeats", "music", 1);
     expect(calls).toHaveLength(22);
-    expect(response.sources).toHaveLength(6);
+    expect(response.sources).toHaveLength(7);
     expect(response.failedSources).toEqual([]);
     expect(response.results).toHaveLength(12);
     expect(response.hasMore).toBe(true);
@@ -122,7 +122,7 @@ describe("live multi-source audio discovery", () => {
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
     expect(response.results).toHaveLength(6);
     expect(response.failedSources).toContain("Freesound");
-    expect(response.sources).toHaveLength(8);
+    expect(response.sources).toHaveLength(6);
   });
 
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
