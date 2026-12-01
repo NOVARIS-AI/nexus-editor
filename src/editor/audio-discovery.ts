@@ -34,6 +34,7 @@ type OpenverseAudio = {
   source?: string;
   filetype?: string;
   duration?: number;
+  category?: string;
 };
 type OpenverseResponse = { page_count?: number; results?: OpenverseAudio[] };
 const API = "https://api.openverse.org/v1";
@@ -74,8 +75,7 @@ export async function getAudioDiscoverySources(signal?: AbortSignal): Promise<Op
   const sourceList = Array.isArray(payload) ? payload : (payload.results || []);
   const sources = sourceList
     .filter(item => item && typeof item.source_name === "string" && /^[a-z0-9._-]+$/i.test(item.source_name))
-    .sort((a, b) => Number(b.media_count || 0) - Number(a.media_count || 0))
-    .slice(0, 5);
+    .sort((a, b) => Number(b.media_count || 0) - Number(a.media_count || 0));
 
   if (!sources.length) throw new Error("No live audio sources are available right now.");
   sourceCache = sources;
@@ -159,11 +159,40 @@ export async function searchOpenverseAudio(
       };
     }));
     const successful = queryResponses.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
-    if (!successful.length) throw new Error(source.display_name || source.source_name);
+    const providerResults = successful.flatMap(item => item.results);
+    if (providerResults.length) {
+      return {
+        source: source.display_name || source.source_name,
+        pageCount: Math.max(0, ...successful.map(item => item.pageCount)),
+        results: providerResults
+      };
+    }
+
+    // Some providers have indexed audio but return no matches for a text query.
+    // Ask for that provider's recent collection, then keep only the requested
+    // audio category and licences that permit commercial use.
+    const collectionParams = new URLSearchParams({
+      unstable__collection: "source",
+      source: source.source_name,
+      page: String(page),
+      page_size: "30",
+      mature: "false"
+    });
+    const collectionResponse = await fetch(API + "/audio/?" + collectionParams.toString(), {
+      signal,
+      headers: { Accept: "application/json" }
+    });
+    if (!collectionResponse.ok) throw new Error(source.display_name || source.source_name);
+    const collection = await collectionResponse.json() as OpenverseResponse;
+    const collectionResults = (collection.results || [])
+      .filter(item => !item.category || item.category === category)
+      .map(mapResult)
+      .filter((item): item is AudioDiscoveryResult => Boolean(item));
+    if (!collectionResults.length) throw new Error(source.display_name || source.source_name);
     return {
       source: source.display_name || source.source_name,
-      pageCount: Math.max(0, ...successful.map(item => item.pageCount)),
-      results: successful.flatMap(item => item.results)
+      pageCount: Number(collection.page_count || 0),
+      results: collectionResults
     };
   });
 
