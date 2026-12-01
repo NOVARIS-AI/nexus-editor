@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe } from "./clip-keyframes";
+import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe, upsertGestureKeyframe } from "./clip-keyframes";
 import type { ClipKeyframe } from "../types";
 
 const base = { zoom: 100, rotation: 0, offsetX: 0, offsetY: 0, opacity: 1 };
@@ -28,6 +28,28 @@ describe("CapCut-style property keyframes", () => {
     expect(second).toHaveLength(1);
     expect(second[0].properties?.sort()).toEqual(["offsetX", "zoom"]);
     expect(second[0].zoom).toBe(140);
+  });
+
+  it("seeds the original transform at clip start before the first later gesture", () => {
+    const frames = upsertGestureKeyframe([], base, { ...base, offsetX: 40, offsetY: -20 }, 2, ["offsetX", "offsetY"]);
+    expect(frames).toHaveLength(2);
+    expect(frames[0]).toMatchObject({ time: 0, offsetX: 0, offsetY: 0, properties: ["offsetX", "offsetY"] });
+    expect(frames[1]).toMatchObject({ time: 2, offsetX: 40, offsetY: -20 });
+    expect(evaluateClipKeyframes(base, frames, 1)).toMatchObject({ offsetX: 20, offsetY: -10 });
+  });
+
+  it("updates the same-time gesture marker instead of creating duplicates", () => {
+    const first = upsertGestureKeyframe([], base, { ...base, offsetX: 20 }, 0, ["offsetX"]);
+    const second = upsertGestureKeyframe(first, base, { ...base, offsetX: 55 }, 0, ["offsetX"]);
+    expect(second).toHaveLength(1);
+    expect(second[0].offsetX).toBe(55);
+  });
+
+  it("adds a later gesture point to an existing motion path", () => {
+    const first = upsertGestureKeyframe([], base, { ...base, offsetX: 20 }, 0, ["offsetX"]);
+    const second = upsertGestureKeyframe(first, base, { ...base, offsetX: 80 }, 3, ["offsetX"]);
+    expect(second).toHaveLength(2);
+    expect(evaluateClipKeyframes(base, second, 1.5).offsetX).toBe(50);
   });
 
   it("toggles a property marker without deleting other properties at that time", () => {
