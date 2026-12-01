@@ -42,7 +42,7 @@ export async function getAudioDiscoverySources(signal?: AbortSignal): Promise<Op
   if (!response.ok) throw new Error("Audio source directory is temporarily unavailable.");
   const data = await response.json() as { results?: OpenverseSource[] };
   const sources = (data.results || [])
-    .filter(item => item && typeof item.source_name === "string" && /^[a-z0-9_-]+$/i.test(item.source_name))
+    .filter(item => item && typeof item.source_name === "string" && /^[a-z0-9._-]+$/i.test(item.source_name))
     .sort((a, b) => Number(b.media_count || 0) - Number(a.media_count || 0))
     .slice(0, 5);
   if (!sources.length) throw new Error("No live audio sources are available right now.");
