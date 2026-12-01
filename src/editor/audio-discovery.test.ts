@@ -21,7 +21,8 @@ function result(id: string, overrides: Record<string, unknown> = {}) {
     license_version: "4.0",
     license_url: "https://creativecommons.org/licenses/by/4.0/",
     attribution: "Creator",
-    provider: "jamendo",
+    provider: "Openverse",
+    source: "jamendo",
     filetype: "mp3",
     duration: 90000,
     ...overrides
@@ -48,7 +49,7 @@ describe("live multi-source audio discovery", () => {
       return new Response(JSON.stringify({
         page_count: 2,
         results: [
-          result(id, { provider: source, url: "https://cdn.example/" + id + ".mp3" }),
+          result(id, { provider: "Openverse", source, url: "https://cdn.example/" + id + ".mp3" }),
           result("nc-" + source, { license: "by-nc" }),
           result("nd-" + source, { license: "by-nd", url: "https://cdn.example/nd-" + source + ".mp3" })
         ]
@@ -84,13 +85,14 @@ describe("live multi-source audio discovery", () => {
       const source = url.searchParams.get("source") || "x";
       return new Response(JSON.stringify({
         page_count: 1,
-        results: [result(source, { provider: source })]
+        results: [result(source, { provider: "Openverse", source })]
       }), { status: 200 });
     }));
 
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
     expect(response.results).toHaveLength(6);
     expect(response.failedSources).toContain("Freesound");
+    expect(response.failedSources).toContain("Jamendo");
     expect(response.sources).toHaveLength(8);
   });
 
@@ -128,7 +130,7 @@ describe("live multi-source audio discovery", () => {
         const source = url.searchParams.get("source") || "x";
         return new Response(JSON.stringify({
           page_count: 2,
-          results: [result("collection-" + source, { provider: source, category: "sound_effect" })]
+          results: [result("collection-" + source, { provider: "Openverse", source, category: "sound_effect" })]
         }), { status: 200 });
       }
       return new Response(JSON.stringify({ page_count: 1, results: [] }), { status: 200 });
