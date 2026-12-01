@@ -7,6 +7,8 @@ export interface Env {
   ELEVENLABS_DEFAULT_VOICE_ID?: string;
   STABILITY_API_KEY?: string;
   DISBAND_KEY?: string;
+  TIKTOK_ACCESS_TOKEN?: string;
+  TIKTOK_BUSINESS_ID?: string;
   AUDIO_JOBS: KVStore;
 }
 interface KVStore { get(key:string,type:"json"):Promise<any>; put(key:string,value:string,options?:{expirationTtl?:number}):Promise<void>; }
@@ -107,10 +109,85 @@ async function generate(job:Job,env:Env,publicBase:string):Promise<Job>{
   if(provider==="disband") throw new Error("Disband is a stem-separation service. Use the dedicated separation upload route; it does not generate new audio.");
   throw new Error("Unsupported audio provider. Choose elevenlabs, stable-audio or disband.");
 }
+
+type TrendTrack = { id:string; title:string; artist:string; rank:number; rankChange:number; trendScore:number; sources:string[]; url:string; region:string };
+type TrendCache = { region:string; updatedAt:string; providers:string[]; tracks:TrendTrack[] };
+const trendKey=(region:string)=>"nexus:audio-trends:v1:"+region;
+const trendIdentity=(title:string,artist:string)=>[title,artist].map(value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()).join("::");
+async function fetchTrendJson(url:string,headers:Record<string,string>={}){
+  const response=await fetch(url,{headers:{Accept:"application/json",...headers},signal:AbortSignal.timeout(12000)});
+  if(!response.ok) throw new Error("Trend provider returned HTTP "+response.status);
+  return response.json() as Promise<any>;
+}
+async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
+  const country=String(region||"NG").toUpperCase().replace(/[^A-Z]/g,"").slice(0,2)||"NG";
+  const providers:Array<{name:string;tracks:Array<{title:string;artist:string;rank:number;url:string}>}>=[];
+  const requests:Array<Promise<void>>=[];
+  requests.push((async()=>{
+    const feed=await fetchTrendJson("https://rss.applemarketingtools.com/api/v2/"+country.toLowerCase()+"/music/most-played/50/songs.json");
+    const items=Array.isArray(feed?.feed?.results)?feed.feed.results:[];
+    const tracks=items.flatMap((item:any,index:number)=>item?.name&&item?.artistName?[{title:String(item.name),artist:String(item.artistName),rank:index+1,url:String(item.url||"https://music.apple.com/"+country.toLowerCase()+"/browse")}]:[]);
+    if(tracks.length) providers.push({name:"Apple Music Charts",tracks});
+  })());
+  requests.push((async()=>{
+    const feed=await fetchTrendJson("https://api.deezer.com/chart/0/tracks?limit=50");
+    const items=Array.isArray(feed?.data)?feed.data:[];
+    const tracks=items.flatMap((item:any,index:number)=>item?.title&&item?.artist?.name?[{title:String(item.title),artist:String(item.artist.name),rank:index+1,url:String(item.link||"https://www.deezer.com/channels/explore")}]:[]);
+    if(tracks.length) providers.push({name:"Deezer Charts",tracks});
+  })());
+  if(env.TIKTOK_ACCESS_TOKEN&&env.TIKTOK_BUSINESS_ID){
+    requests.push((async()=>{
+      const params=new URLSearchParams({business_id:env.TIKTOK_BUSINESS_ID,genre:"ALL",country_code:country,date_range:"7DAY"});
+      const data=await fetchTrendJson("https://business-api.tiktok.com/open_api/v1.3/discovery/cml/trending_list/?"+params.toString(),{"Access-Token":env.TIKTOK_ACCESS_TOKEN});
+      const items=Array.isArray(data?.data?.list)?data.data.list:[];
+      const tracks=items.flatMap((item:any,index:number)=>{
+        const title=String(item?.name||item?.music_name||item?.title||"").trim();
+        const artist=String(item?.artist||item?.artist_name||"").trim();
+        if(!title||!artist)return [];
+        return [{title,artist,rank:Number(item.rank_position||index+1),url:"https://ads.tiktok.com/business/creativecenter/music/pc/en"}];
+      });
+      if(tracks.length)providers.push({name:"TikTok Commercial Music Library",tracks});
+    })());
+  }
+  const settled=await Promise.allSettled(requests);
+  const previous=await env.AUDIO_JOBS.get("nexus:audio-trends:previous:"+country,"json") as Array<{key:string;rank:number}>|null;
+  const previousRanks=new Map((previous||[]).map(item=>[item.key,item.rank]));
+  const merged=new Map<string,{title:string;artist:string;rank:number;sources:string[];url:string;points:number}>();
+  for(const provider of providers){
+    for(const item of provider.tracks){
+      const key=trendIdentity(item.title,item.artist);
+      if(!key.replace(/::/g,""))continue;
+      const existing=merged.get(key)||{title:item.title,artist:item.artist,rank:item.rank,sources:[],url:item.url,points:0};
+      existing.rank=Math.min(existing.rank,item.rank);
+      if(!existing.sources.includes(provider.name))existing.sources.push(provider.name);
+      existing.points+=Math.max(1,101-Math.max(1,item.rank));
+      if(item.url)existing.url=item.url;
+      merged.set(key,existing);
+    }
+  }
+  const tracks=[...merged.entries()].map(([key,item])=>{
+    const rankChange=previousRanks.has(key)?previousRanks.get(key)!-item.rank:0;
+    const trendScore=Math.round(item.points+(item.sources.length-1)*18+Math.max(-10,Math.min(25,rankChange))*1.5);
+    return {id:key,title:item.title,artist:item.artist,rank:item.rank,rankChange,trendScore,sources:item.sources,url:item.url,region:country};
+  }).sort((a,b)=>b.trendScore-a.trendScore).slice(0,60);
+  await env.AUDIO_JOBS.put("nexus:audio-trends:previous:"+country,JSON.stringify(tracks.map(item=>({key:item.id,rank:item.rank}))),{expirationTtl:60*60*48});
+  const cache:TrendCache={region:country,updatedAt:new Date().toISOString(),providers:providers.map(item=>item.name),tracks};
+  await env.AUDIO_JOBS.put(trendKey(country),JSON.stringify(cache),{expirationTtl:60*60*24});
+  if(!providers.length&&settled.length)throw new Error("No trend chart provider returned data.");
+  return cache;
+}
 export default {
   async fetch(request:Request,env:Env,ctx:ExecutionContextLike):Promise<Response>{
     const url=new URL(request.url),path=url.pathname;
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Max-Age":"86400"}});
+    if(path==="/trends"&&request.method==="GET"){
+      const region=String(url.searchParams.get("region")||"NG").toUpperCase().replace(/[^A-Z]/g,"").slice(0,2)||"NG";
+      try{
+        let trends=await env.AUDIO_JOBS.get(trendKey(region),"json") as TrendCache|null;
+        if(!trends)trends=await refreshAudioTrends(env,region);
+        return new Response(JSON.stringify(trends),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300"}});
+      }catch{return json({region,updatedAt:null,providers:[],tracks:[]},503);}
+    }
     if(path==="/health"&&request.method==="GET") return json({ok:true,service:"nexus-audio-router",storage:{provider:"supabase-storage",configured:Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),bucket:env.SUPABASE_AUDIO_BUCKET||"nexus-audio-outputs"},providers:{elevenlabs:Boolean(env.ELEVENLABS_API_KEY),stableAudio:Boolean(env.STABILITY_API_KEY),disband:Boolean(env.DISBAND_KEY)}});
     if(request.headers.get("Authorization")!=="Bearer "+env.NEXUS_AUDIO_WORKER_TOKEN) return json({error:"Unauthorized"},401);
     if(path==="/separations"&&request.method==="POST"){
@@ -188,5 +265,8 @@ export default {
       return new Response(response.body,{headers});
     }
     return json({error:"Not found"},404);
+  },
+  async scheduled(_controller:any,env:Env,ctx:ExecutionContextLike){
+    ctx.waitUntil(Promise.allSettled(["NG","US","GB","ZA"].map(region=>refreshAudioTrends(env,region))));
   }
 };
