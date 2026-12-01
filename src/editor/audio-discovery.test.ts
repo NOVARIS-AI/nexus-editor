@@ -91,7 +91,7 @@ describe("live multi-source audio discovery", () => {
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
     expect(response.results).toHaveLength(5);
     expect(response.failedSources).toContain("Freesound");
-    expect(response.sources).toHaveLength(5);
+    expect(response.sources).toHaveLength(7);
   });
 
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
