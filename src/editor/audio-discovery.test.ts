@@ -177,6 +177,32 @@ describe("live multi-source audio discovery", () => {
     expect(response.results[0].license).toBe("CC0 / Public Domain");
   });
 
+  it("uses live chart leaders as quiet search seeds for the default music library", async () => {
+    const requested: URL[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "https://editor.example");
+      requested.push(url);
+      if (url.pathname === "/api/audio-trends") {
+        return new Response(JSON.stringify({ tracks: [{ title: "Rising Song", artist: "New Artist" }] }), { status: 200 });
+      }
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify([{ source_name: "licensed", display_name: "Licensed catalogue" }]), { status: 200 });
+      }
+      if (url.searchParams.has("excluded_source")) {
+        return new Response(JSON.stringify({ page_count: 0, results: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        page_count: 1,
+        results: [result("rising-song", { title: "Rising Song", source: "licensed" })]
+      }), { status: 200 });
+    }));
+
+    const response = await searchOpenverseAudio("", "music", 1);
+    expect(requested.some(url => url.pathname === "/api/audio-trends" && url.searchParams.get("region") === "NG")).toBe(true);
+    expect(requested.some(url => url.searchParams.get("q") === "Rising Song New Artist")).toBe(true);
+    expect(response.results.some(item => item.title === "Rising Song")).toBe(true);
+  });
+
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
