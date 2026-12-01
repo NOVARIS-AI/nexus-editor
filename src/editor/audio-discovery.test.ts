@@ -30,7 +30,7 @@ describe("live multi-source audio discovery", () => {
       const url = new URL(String(input));
       calls.push(url.toString());
       if (url.pathname.endsWith("/audio/stats/")) {
-        return new Response(JSON.stringify({ results: sources }), { status: 200 });
+        return new Response(JSON.stringify(sources), { status: 200 });
       }
       const source = url.searchParams.get("source") || "unknown";
       const id = source === "freesound" ? "same" : source;
@@ -49,7 +49,7 @@ describe("live multi-source audio discovery", () => {
     expect(response.failedSources).toEqual([]);
     expect(response.results).toHaveLength(5);
     expect(response.hasMore).toBe(true);
-    expect(response.results.every(item => item.license.startsWith("BY"))).toBe(true);
+    expect(response.results.some(item => item.license.startsWith("BY-ND"))).toBe(true);\n    expect(response.results.every(item => !item.license.startsWith("BY-NC"))).toBe(true);
     expect(response.results[0].duration).toBe(90);
     const searchUrls = calls.slice(1).map(value => new URL(value));
     expect(searchUrls.every(url => url.searchParams.get("q") === "afrobeats")).toBe(true);
@@ -60,7 +60,7 @@ describe("live multi-source audio discovery", () => {
   it("keeps successful provider results when one catalogue fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify({ results: sources }), { status: 200 });
+      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify(sources), { status: 200 });
       if (url.searchParams.get("source") === "freesound") return new Response("temporarily unavailable", { status: 503 });
       return new Response(JSON.stringify({ page_count: 1, results: [result(url.searchParams.get("source") || "x")] }), { status: 200 });
     }));
@@ -73,7 +73,7 @@ describe("live multi-source audio discovery", () => {
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify({ results: sources.slice(0, 5) }), { status: 200 });
+      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 });
       const source = url.searchParams.get("source") || "x";
       return new Response(JSON.stringify({ page_count: 1, results: [
         result("http", { url: "http://cdn.example/audio.mp3" }),
