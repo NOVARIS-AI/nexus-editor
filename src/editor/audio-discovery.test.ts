@@ -89,7 +89,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
-    expect(response.results).toHaveLength(5);
+    expect(response.results).toHaveLength(6);
     expect(response.failedSources).toContain("Freesound");
     expect(response.sources).toHaveLength(8);
   });
@@ -112,7 +112,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("piano", "music", 1);
-    expect(response.results).toHaveLength(12);
+    expect(response.results).toHaveLength(6);
     expect(response.results.every(item => item.downloadUrl.startsWith("https://"))).toBe(true);
   });
 
@@ -121,13 +121,23 @@ describe("live multi-source audio discovery", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
       urls.push(url);
-      return url.pathname.endsWith("/audio/stats/")
-        ? new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 })
-        : new Response(JSON.stringify({ page_count: 1, results: [] }), { status: 200 });
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 });
+      }
+      if (url.searchParams.get("unstable__collection") === "source") {
+        const source = url.searchParams.get("source") || "x";
+        return new Response(JSON.stringify({
+          page_count: 2,
+          results: [result("collection-" + source, { provider: source, category: "sound_effect" })]
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ page_count: 1, results: [] }), { status: 200 });
     }));
 
-    await searchOpenverseAudio("thunder", "sound_effect", 1);
+    const response = await searchOpenverseAudio("thunder", "sound_effect", 1);
     expect(urls.slice(1).filter(url => url.searchParams.has("category")).every(url => url.searchParams.get("category") === "sound_effect")).toBe(true);
     expect(urls.filter(url => url.searchParams.get("unstable__collection") === "source")).toHaveLength(5);
+    expect(response.results).toHaveLength(5);
+    expect(response.failedSources).toEqual([]);
   });
 });
