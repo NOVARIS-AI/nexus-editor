@@ -160,6 +160,8 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
     </article>)}
     {loadingMore && <p className="nexus-audio-count"><LoaderCircle size={15} className="nexus-audio-spinner"/> Loading more sounds from all sources…</p>}
     <div ref={sentinelRef} aria-hidden="true" style={{height: 2}}/>
+    {!busy && !loadingMore && hasMore && <button type="button" className="nexus-audio-load-more" onClick={() => void loadPage(page + 1)}>Load more sounds</button>}
+    {!busy && !loadingMore && results.length === 0 && hasMore && <p className="nexus-audio-count">More catalogue pages are available. Load the next page to keep searching.</p>}
     {!busy && !loadingMore && results.length > 0 && !hasMore && <p className="nexus-audio-count">You've reached the end of the available results for this search.</p>}
     {downloaded.length > 0 && <div className="nexus-audio-downloaded"><b>Added in this session</b><small>{downloaded.length} audio item(s) added to your project</small></div>}
     <div className="nexus-audio-platform-note"><Sparkles size={15}/><span>For current TikTok trends, use the official Creative Center. Platform sounds are not copied or scraped; availability and rights can differ between platforms and exported projects.</span></div>
