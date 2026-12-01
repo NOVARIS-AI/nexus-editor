@@ -50,7 +50,7 @@ jobs:
             id="$AUDIO_JOBS_KV_ID"
           else
             API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
-            curl --fail --silent --show-error "$API?per_page=1000" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/nexus-kv-list.json
+            curl --fail --silent --show-error "$API?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/nexus-kv-list.json
             id=$(node --input-type=module -e '
               import { readFileSync } from "node:fs";
               const data = JSON.parse(readFileSync("/tmp/nexus-kv-list.json", "utf8"));
