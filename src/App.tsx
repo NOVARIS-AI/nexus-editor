@@ -201,7 +201,7 @@ function buildAIAssetChecklist(scenes:Array<{title:string;visual:string;searchTe
 type Page = "home" | "for-you" | "profile" | "notifications" | "saved" | "moderation" | "appeals" | "editor" | "projects" | "templates" | "ai" | "settings" | "games";
 const uid = () => crypto.randomUUID();
 type EditorHistorySnapshot = { clips: TimelineClip[]; imageLayers: TimelineImageLayer[]; textLayers: TimelineTextLayer[]; tracks: TimelineTrack[] };
-import { readRecoverableDraft, writeRecoverableDraft, discardRecoverableDraft, type LocalDraft } from "./editor/project-recovery";
+import { readRecoverableDraft, writeRecoverableDraft, discardRecoverableDraft, readSavedProjectDrafts, saveProjectDraftToLibrary, removeSavedProjectDraft, type LocalDraft } from "./editor/project-recovery";
 import { restoreMediaAssets, saveMediaAsset } from "./editor/media-storage";
 const readLocalDraft = readRecoverableDraft;
 const themes = [
@@ -455,6 +455,7 @@ async function readImportedMediaDuration(file: File, kind: "video" | "audio"): P
 
 export default function App() {
   const [recoveryDraft, setRecoveryDraft] = useState<LocalDraft | null>(() => readLocalDraft());
+  const [savedProjectDrafts, setSavedProjectDrafts] = useState<LocalDraft[]>(() => readSavedProjectDrafts());
   // A previous session is offered as a recoverable draft, never opened automatically.
   const [workspaceHasBeenOpened, setWorkspaceHasBeenOpened] = useState(false);
   const [page, setPage] = useState<Page>("home");
@@ -4058,29 +4059,29 @@ export default function App() {
       respond((error instanceof Error ? error.message + " " : "") + "I can still apply supported edits such as splitting or deleting a selected clip, changing speed or volume, adding timed text, changing the canvas ratio, and creating original sound effects. Tell me what you want to achieve and I’ll suggest the best available route.");
     }
   }
-  async function restoreRecoveredDraft() {
-    if (!recoveryDraft) return;
+  async function restoreRecoveredDraft(draft: LocalDraft | null = recoveryDraft) {
+    if (!draft) return;
     assets.forEach(item => { if (item.objectUrl) URL.revokeObjectURL(item.objectUrl); });
     setAssets([]);
     const referencedIds = Array.from(new Set([
-      ...(recoveryDraft.assetIds || []),
-      ...recoveryDraft.clips.map(clip => clip.assetId),
-      ...recoveryDraft.imageLayers.map(layer => layer.assetId)
+      ...(draft.assetIds || []),
+      ...draft.clips.map(clip => clip.assetId),
+      ...draft.imageLayers.map(layer => layer.assetId)
     ]));
     try {
       const restored = referencedIds.length ? await restoreMediaAssets(referencedIds) : [];
       setAssets(restored);
-      setProjectName(recoveryDraft.projectName);
-      setClips(recoveryDraft.clips);
-      setTextLayers(recoveryDraft.textLayers);
-      setImageLayers(recoveryDraft.imageLayers);
-      setTrackStates(recoveryDraft.tracks.length ? recoveryDraft.tracks : defaultTracks.map(track => ({ ...track, locked: false })));
-      setTrackMix(Object.fromEntries(recoveryDraft.tracks.filter(track=>track.kind==="audio").map(track=>[track.id,{volume:track.volume??1,pan:track.pan??0,solo:track.solo??false,muted:track.muted??false}])));
-      setPlayhead(recoveryDraft.playhead || 0);
-      setTimelineZoom(Math.max(18, Math.min(42, recoveryDraft.timelineZoom || 36)));
-      setPreviewRatio(recoveryDraft.previewRatio || 64);
-      setAspectRatio(recoveryDraft.aspectRatio || "16:9");
-      setSelected(recoveryDraft.selectedClipId || null);
+      setProjectName(draft.projectName);
+      setClips(draft.clips);
+      setTextLayers(draft.textLayers);
+      setImageLayers(draft.imageLayers);
+      setTrackStates(draft.tracks.length ? draft.tracks : defaultTracks.map(track => ({ ...track, locked: false })));
+      setTrackMix(Object.fromEntries(draft.tracks.filter(track=>track.kind==="audio").map(track=>[track.id,{volume:track.volume??1,pan:track.pan??0,solo:track.solo??false,muted:track.muted??false}])));
+      setPlayhead(draft.playhead || 0);
+      setTimelineZoom(Math.max(18, Math.min(42, draft.timelineZoom || 36)));
+      setPreviewRatio(draft.previewRatio || 64);
+      setAspectRatio(draft.aspectRatio || "16:9");
+      setSelected(draft.selectedClipId || null);
       setSelectedTextLayer(null);
       setSelectedImageLayer(null);
       setPage("editor");
@@ -4099,6 +4100,10 @@ export default function App() {
     discardRecoverableDraft();
     setRecoveryDraft(null);
     setDraftSaveStatus("Recovery draft discarded");
+  }
+  function discardSavedProjectDraft(draft: LocalDraft) {
+    removeSavedProjectDraft(draft);
+    setSavedProjectDrafts(readSavedProjectDrafts());
   }
   async function openProject(file?: File) {
     if (!file) return;
@@ -4147,6 +4152,18 @@ export default function App() {
     const action = pendingLeaveAction;
     if (!action) return;
     if (save) {
+      const checkpoint: LocalDraft = {
+        version: 4, projectName, clips, textLayers, imageLayers,
+        tracks: trackStates.map(track => ({ ...track, ...(trackMix[track.id] || {}) })),
+        aspectRatio, assetIds: assets.map(item => item.id), playhead, timelineZoom,
+        previewRatio, timelineCollapsed: false, editorView, selectedClipId: selected,
+        savedAt: Date.now()
+      };
+      if (!saveProjectDraftToLibrary(checkpoint)) {
+        setStatus("Could not save a local project copy. Free device storage and try again.");
+        return;
+      }
+      setSavedProjectDrafts(readSavedProjectDrafts());
       const saved = await saveCurrentProject();
       if (!saved) return;
       discardRecoverableDraft();
@@ -4417,7 +4434,8 @@ export default function App() {
       {page === "home" && <section className="page-content">
         <div className="welcome-line"><div><div className="eyebrow">YOUR CREATIVE WORKSPACE</div><h1>Welcome back, Creator <span>✦</span></h1><p>Ready to turn your next idea into something incredible?</p></div><button className="outline-button" onClick={() => projectInput.current?.click()}><FolderOpen size={16}/> Open project</button></div>
         <div className="hero-banner"><div className="hero-copy"><span className="hero-tag"><Sparkles size={13}/> THE CREATIVE PLAYGROUND</span><h2>Edit smarter.<br/>Create <em>bigger.</em></h2><p>Everything you need to bring your vision to life, in one place.</p><button className="gradient-button" onClick={() => setPage("ai")}>Open AI Studio <ArrowDownToLine size={16}/></button></div><div className="hero-art"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-clapper"><div/><span>▶</span></div><div className="hero-glow"/></div></div>
-        {recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">UNFINISHED WORK · SAVED LOCALLY</span><h2>{recoveryDraft.projectName || "Recovered draft"}</h2><p>Your previous editing session is available. It will only open when you choose to continue.</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Continue draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard draft</button></div></div>}
+        {recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">UNFINISHED WORK · RECOVERY</span><h2>{recoveryDraft.projectName || "Recovered draft"}</h2><p>Your previous editing session is available. It will only open when you choose to continue.</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Continue draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard draft</button></div></div>}
+        {savedProjectDrafts.map((draft, index) => <div className="nexus-recovery-card" key={draft.savedAt + draft.projectName}><div><span className="eyebrow">SAVED PROJECT · STORED ON THIS DEVICE</span><h2>{draft.projectName || "Untitled Project"}</h2><p>Saved {new Date(draft.savedAt).toLocaleString()} · Won’t open unless you choose it</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft(draft)}>Open project</button><button className="outline-button" onClick={() => discardSavedProjectDraft(draft)}>Delete copy</button></div></div>)}
         <div className="quick-grid">
           <button className="quick-card" onClick={startNewProject}><span className="quick-icon purple"><Plus/></span><b>New project</b><small>Start from scratch</small></button>
           <button className="quick-card" onClick={() => setPage("templates")}><span className="quick-icon cyan"><Grid2X2/></span><b>Explore templates</b><small>Find your style</small></button>
@@ -4895,7 +4913,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
 
       </section>}
 
-      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { projectInput.current?.click(); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
+      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}{savedProjectDrafts.map(draft => <div className="nexus-recovery-card" key={draft.savedAt + draft.projectName}><div><span className="eyebrow">SAVED PROJECT</span><h2>{draft.projectName}</h2><p>Saved {new Date(draft.savedAt).toLocaleString()} · Manual open only</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft(draft)}>Open project</button><button className="outline-button" onClick={() => discardSavedProjectDraft(draft)}>Delete</button></div></div>)}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { projectInput.current?.click(); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
 
       {page === "games" && <GameStudio />}
 
