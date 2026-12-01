@@ -49,28 +49,28 @@ jobs:
           if [[ "${AUDIO_JOBS_KV_ID:-}" =~ ^[a-f0-9]{32}$ ]]; then
             id="$AUDIO_JOBS_KV_ID"
           else
-            wrangler kv namespace list --json > /tmp/nexus-kv-list.json
+            API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+            curl --fail --silent --show-error "$API?per_page=1000" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/nexus-kv-list.json
             id=$(node --input-type=module -e '
               import { readFileSync } from "node:fs";
-              const list = JSON.parse(readFileSync("/tmp/nexus-kv-list.json", "utf8"));
-              const item = list.find((entry) => entry.title === "nexus-audio-router-AUDIO_JOBS");
+              const data = JSON.parse(readFileSync("/tmp/nexus-kv-list.json", "utf8"));
+              const item = (data.result || []).find((entry) => entry.title === "nexus-audio-router-AUDIO_JOBS");
               process.stdout.write(item?.id || "");
             ')
             if [ -z "$id" ]; then
-              wrangler kv namespace create AUDIO_JOBS --json > /tmp/nexus-kv-created.json
+              curl --fail --silent --show-error "$API" -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"title":"nexus-audio-router-AUDIO_JOBS"}' > /tmp/nexus-kv-created.json
               id=$(node --input-type=module -e '
                 import { readFileSync } from "node:fs";
-                const result = JSON.parse(readFileSync("/tmp/nexus-kv-created.json", "utf8"));
-                process.stdout.write(result.id || result.result?.id || "");
+                const data = JSON.parse(readFileSync("/tmp/nexus-kv-created.json", "utf8"));
+                process.stdout.write(data.result?.id || "");
               ')
             fi
           fi
           if ! [[ "$id" =~ ^[a-f0-9]{32}$ ]]; then
-            echo "::error::Could not find or provision the audio jobs KV namespace. Check Cloudflare KV permissions."
+            echo "::error::Could not find or provision the audio jobs KV namespace. Check Cloudflare KV read/write permissions."
             exit 1
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
-
       - name: Configure the audio Worker KV binding
         env:
           AUDIO_JOBS_KV_ID: ${{ steps.kv.outputs.id }}
