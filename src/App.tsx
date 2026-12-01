@@ -4151,6 +4151,23 @@ export default function App() {
       if (!saved) return;
       discardRecoverableDraft();
       setRecoveryDraft(null);
+    } else if (action.kind === "navigate") {
+      // Keep a checkpoint when leaving the editor without exporting a project file.
+      // Home offers it for manual recovery; it is never opened automatically.
+      const checkpoint: LocalDraft = {
+        version: 4, projectName, clips, textLayers, imageLayers,
+        tracks: trackStates.map(track => ({ ...track, ...(trackMix[track.id] || {}) })),
+        aspectRatio, assetIds: assets.map(item => item.id), playhead, timelineZoom,
+        previewRatio, timelineCollapsed: false, editorView, selectedClipId: selected,
+        savedAt: Date.now()
+      };
+      if (writeRecoverableDraft(checkpoint)) {
+        setRecoveryDraft(checkpoint);
+        setDraftSaveStatus("Recovery draft saved on this device");
+      } else {
+        setStatus("Could not keep a recovery draft. Export a project backup before leaving.");
+        return;
+      }
     }
     setPendingLeaveAction(null);
     if (action.kind === "new") beginNewProject();
@@ -4900,7 +4917,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
             <div className="theme-options">{themes.map(t => <button key={t.id} className={theme === t.id ? "theme-option selected" : "theme-option"} onClick={() => changeTheme(t.id)} aria-pressed={theme === t.id}><span className="theme-swatches">{t.colors.map((color, i) => <i key={i} style={{ background: color }} />)}</span><span className="theme-option-name">{t.name}</span>{theme === t.id && <Check size={15} className="theme-check" />}</button>)}</div>
           </div>
           <div className="setting-row"><span><b>Workspace storage</b><small>Projects and media remain on this device.</small></span><span className="setting-value">Local</span></div><div className="setting-row"><span><b>Project format</b><small>Portable NEXUS project metadata.</small></span><span className="setting-value">.nexusproj</span></div><div className="about-card"><span className="brand-mark">N</span><div><b>NEXUS EDITOR</b><small>VELTRONIX NEXUS · Creative workspace</small></div></div></div></div></section>}
-      {pendingLeaveAction && <div className="nexus-leave-project-overlay" role="presentation"><section className="nexus-leave-project-dialog" role="dialog" aria-modal="true" aria-labelledby="nexus-leave-title"><div className="nexus-leave-project-icon"><FolderOpen size={22}/></div><span className="eyebrow">PROJECT CHECKPOINT</span><h2 id="nexus-leave-title">{pendingLeaveAction.kind === "new" ? "Start a fresh project?" : "Leave this project?"}</h2><p>{pendingLeaveAction.kind === "new" ? "Save a project backup before clearing this workspace, or start fresh without keeping this edit." : "Your recovery draft is kept on this device. You can save a portable project file before leaving."}</p><div className="nexus-leave-project-actions"><button className="outline-button" onClick={()=>setPendingLeaveAction(null)}>Stay here</button><button className="leave-without-save" onClick={()=>void finishPendingLeave(false)}>{pendingLeaveAction.kind === "new" ? "Start fresh" : "Leave without saving"}</button><button className="gradient-button" onClick={()=>void finishPendingLeave(true)}>Save project &amp; {pendingLeaveAction.kind === "new" ? "start new" : "leave"}</button></div></section></div>}
+      {pendingLeaveAction && <div className="nexus-leave-project-overlay" role="presentation"><section className="nexus-leave-project-dialog" role="dialog" aria-modal="true" aria-labelledby="nexus-leave-title"><div className="nexus-leave-project-icon"><FolderOpen size={22}/></div><span className="eyebrow">PROJECT CHECKPOINT</span><h2 id="nexus-leave-title">{pendingLeaveAction.kind === "new" ? "Start a fresh project?" : "Leave this project?"}</h2><p>{pendingLeaveAction.kind === "new" ? "Save a portable project backup before clearing this workspace, or deliberately discard this edit and start fresh." : "Your latest edit can stay as a recovery draft on this device. It will appear on Home for you to open manually, or you can export a portable project backup."}</p><div className="nexus-leave-project-actions"><button className="outline-button" onClick={()=>setPendingLeaveAction(null)}>Stay here</button><button className="leave-without-save" onClick={()=>void finishPendingLeave(false)}>{pendingLeaveAction.kind === "new" ? "Discard & start fresh" : "Leave & keep recovery draft"}</button><button className="gradient-button" onClick={()=>void finishPendingLeave(true)}>Save project &amp; {pendingLeaveAction.kind === "new" ? "start new" : "leave"}</button></div></section></div>}
       {selectedTemplate && <div className="nexus-template-preview-overlay" onClick={() => setSelectedTemplate(null)}><section className="nexus-template-preview" role="dialog" aria-modal="true" aria-label={selectedTemplate.name + " template preview"} onClick={event => event.stopPropagation()}>
         <button className="nexus-template-preview-close" onClick={() => setSelectedTemplate(null)} aria-label="Close template preview"><X size={19}/></button>
         <div className={"nexus-template-preview-art " + selectedTemplate.color} style={{background:selectedTemplate.gradient}}><span>{selectedTemplate.type.toUpperCase()} TEMPLATE</span><b>{selectedTemplate.title}</b><small>{selectedTemplate.subtitle}</small></div>
