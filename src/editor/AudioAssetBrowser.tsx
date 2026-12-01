@@ -67,7 +67,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
         ? (replace ? "Found " : "Loaded ") + total + " new licensed " + (tab === "effects" ? "sound effects" : "music tracks") + " from " + data.sources.length + " live sources."
         : data.failedSources.length > 0 && data.sources.length === 0
           ? "The live audio catalogues could not be reached. Try again in a moment."
-          : "No matching licensed audio on this page. Try another search.");
+          : "No matches returned yet. We also checked the wider catalogue; try a shorter or broader search, or refresh to retry.");
     } catch (error) {
       if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : "Audio discovery is temporarily unavailable.");
     } finally {
