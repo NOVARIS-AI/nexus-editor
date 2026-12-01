@@ -35,7 +35,6 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
   const [downloaded, setDownloaded] = useState<string[]>([]);
   const [loadedSources, setLoadedSources] = useState<string[]>([]);
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const [playingId, setPlayingId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -85,7 +84,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
     setLoadedSources([]);
     setFailedSources([]);
     void loadPage(1, true);
-    return () => abortRef.current?.abort();
+    return () => { abortRef.current?.abort(); inFlightRef.current = false; };
   }, [loadPage]);
 
   useEffect(() => {
@@ -99,7 +98,6 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
   }, [hasMore, busy, loadingMore, page, loadPage]);
 
   async function downloadAndAdd(item: AudioDiscoveryResult) {
-    setPlayingId(null);
     setMessage("Downloading " + item.title + "…");
     try {
       const response = await fetch(item.downloadUrl);
@@ -136,7 +134,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
       <span>{loadedSources.length}/5 online</span>
     </div>
     <div className="nexus-audio-actions">
-      <button disabled={busy} onClick={() => { setActiveQuery(query.trim()); void loadPage(1, true); }}><Search size={15}/>{busy ? "Searching…" : "Search all sources"}</button>
+      <button disabled={busy} onClick={() => setActiveQuery(query.trim())}><Search size={15}/>{busy ? "Searching…" : "Search all sources"}</button>
       <button onClick={onImport}><Upload size={15}/> Import from device</button>
       <button aria-label="Refresh audio results" disabled={busy} onClick={() => void loadPage(1, true)}><RefreshCw size={15}/></button>
     </div>
@@ -150,7 +148,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
         <span className="nexus-audio-result-icon"><Music2 size={17}/></span>
         <div><b>{item.title}</b><small>{item.source} · {item.license} · {item.creator || "Creator not listed"}{item.duration ? " · " + durationLabel(item.duration) : ""}</small><small>{item.attribution}</small><a href={item.pageUrl} target="_blank" rel="noreferrer">Source & licence details <ExternalLink size={11}/></a></div>
       </div>
-      <audio controls preload="none" src={item.downloadUrl} onPlay={() => setPlayingId(item.id)} onPause={() => setPlayingId(current => current === item.id ? null : current)}/>
+      <audio controls preload="none" src={item.downloadUrl}/>
       <button className="nexus-audio-download" onClick={() => void downloadAndAdd(item)}><Download size={15}/>{downloaded.includes(item.id) ? "Add again to timeline" : "Download & add to timeline"}</button>
     </article>)}
     {loadingMore && <p className="nexus-audio-count"><LoaderCircle size={15} className="nexus-audio-spinner"/> Loading more sounds from all sources…</p>}
