@@ -27,7 +27,7 @@ type OpenverseAudio = {
 };
 type OpenverseResponse = { page_count?: number; results?: OpenverseAudio[] };
 const API = "https://api.openverse.org/v1";
-const ALLOWED_LICENSES = new Set(["cc0", "pdm", "by", "by-sa"]);
+const ALLOWED_LICENSES = new Set(["cc0", "pdm", "by", "by-sa", "by-nd"]);
 let sourceCache: OpenverseSource[] | null = null;
 let sourceCacheAt = 0;
 const safeHttps = (value?: string) => {
@@ -60,7 +60,7 @@ function mapResult(item: OpenverseAudio): AudioDiscoveryResult | null {
   const mimeType = filetype.includes("/") ? filetype : filetype === "mp3" ? "audio/mpeg" : filetype === "ogg" ? "audio/ogg" : filetype === "wav" ? "audio/wav" : "audio/" + (filetype || "mpeg");
   if (!mimeType.startsWith("audio/")) return null;
   const creator = clean(item.creator);
-  const source = clean(item.source) || "Openverse";
+  const source = clean(item.provider || item.source) || "Openverse";
   return {
     id: String(item.id), title: clean(item.title) || "Untitled audio",
     pageUrl, downloadUrl, creator, license: license.toUpperCase() + (item.license_version ? " " + clean(item.license_version) : ""),
