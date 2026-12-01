@@ -52,7 +52,7 @@ describe("NEXUS Cloudflare audio router",()=>{
       return new Response("unexpected", {status:500});
     }));
     const env=environment();
-    const first=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG"),env,context() as any);
+    const first=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG",{headers:{"Authorization":"Bearer worker-secret"}}),env,context() as any);
     expect(first.status).toBe(200);
     const payload=await first.json() as any;
     expect(payload.region).toBe("NG");
@@ -61,7 +61,7 @@ describe("NEXUS Cloudflare audio router",()=>{
     expect(payload.tracks.find((item:any)=>item.title==="Rising Song").sources).toHaveLength(2);
     expect(payload.tracks.length).toBe(3);
     const callsAfterFirst=calls.length;
-    const second=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG"),env,context() as any);
+    const second=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG",{headers:{"Authorization":"Bearer worker-secret"}}),env,context() as any);
     expect(second.status).toBe(200);
     expect(calls).toHaveLength(callsAfterFirst);
   });
