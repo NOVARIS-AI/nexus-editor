@@ -1,0 +1,13 @@
+.nexus-audio-source-status{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 14px}
+.nexus-audio-source-status span{font-size:11px;line-height:1.35;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-secondary,#b8c0d0);border:1px solid rgba(255,255,255,.1)}
+.nexus-audio-source-status .online{border-color:rgba(68,211,154,.28);color:#8ce5bd;background:rgba(68,211,154,.08)}
+.nexus-audio-source-status .offline{border-color:rgba(255,174,91,.25);color:#ffc58c;background:rgba(255,174,91,.07)}
+.nexus-audio-spinner{display:inline-block;vertical-align:middle;animation:nexus-audio-spin 1s linear infinite;margin-right:7px}
+@keyframes nexus-audio-spin{to{transform:rotate(360deg)}}
+.nexus-audio-official-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:14px}
+.nexus-audio-official-links a{position:relative;display:flex;flex-direction:column;gap:5px;padding:12px 34px 12px 12px;border-radius:12px;text-decoration:none;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);color:inherit;min-width:0}
+.nexus-audio-official-links a:hover{background:rgba(255,255,255,.075);border-color:rgba(150,170,255,.25)}
+.nexus-audio-official-links b{font-size:12px}
+.nexus-audio-official-links small{font-size:10px;line-height:1.45;opacity:.68}
+.nexus-audio-official-links svg{position:absolute;right:12px;top:13px;opacity:.65}
+@media(max-width:560px){.nexus-audio-official-links{grid-template-columns:1fr}.nexus-audio-source-status{gap:5px}}
