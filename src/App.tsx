@@ -1276,7 +1276,7 @@ export default function App() {
     if (!graph) {
       try {
         const AudioContextCtor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AudioContextCtor && (asset?.kind === "audio" || asset?.kind === "video")) {
+        if (AudioContextCtor && asset?.kind === "audio") {
           const context = new AudioContextCtor();
           const source = context.createMediaElementSource(element);
           const highPass = context.createBiquadFilter(); highPass.type = "highpass";
