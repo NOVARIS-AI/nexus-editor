@@ -104,7 +104,14 @@ export function readRecoverableDraft(): LocalDraft | null {
   }
 }
 
-export function writeRecoverableDraft(snapshot: LocalDraft): boolean {
+export function discardRecoverableDraft(): void {
+  try {
+    ["nexus-editor-autosave-v4", "nexus-editor-autosave-v3", "nexus-editor-autosave-v2",
+      "nexus-editor-autosave-v1", "nexus-editor-autosave-backup"].forEach(key => localStorage.removeItem(key));
+  } catch { /* storage may be unavailable */ }
+}
+
+export function writeRecoverableDraft(snapshot: LocalDraft): boolean {}
   try {
     const serialised = JSON.stringify({ ...snapshot, version: 4 });
     // localStorage is only for the editable timeline metadata, never media blobs.
