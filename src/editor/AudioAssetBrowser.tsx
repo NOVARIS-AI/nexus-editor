@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, Download, ExternalLink, Music2, Search, Upload, Sparkles, LoaderCircle, RefreshCw } from "lucide-react";
 import { searchOpenverseAudio, type AudioDiscoveryResult } from "./audio-discovery";
+import "./audio-library.css";
 
 type Props = {
   onImport: () => void;
