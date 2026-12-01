@@ -4,7 +4,7 @@ import { resetAudioDiscoverySourceCache, searchOpenverseAudio } from "./audio-di
 const sources = [
   { source_name: "freesound", display_name: "Freesound", media_count: 5000 },
   { source_name: "jamendo", display_name: "Jamendo", media_count: 4000 },
-  { source_name: "wikimedia", display_name: "Wikimedia Commons", media_count: 3000 },
+  { source_name: "wikimedia_audio", display_name: "Wikimedia Commons", media_count: 3000 },
   { source_name: "ccmixter", display_name: "ccMixter", media_count: 2000 },
   { source_name: "archive", display_name: "Internet Archive", media_count: 1000 },
   { source_name: "small", display_name: "Small source", media_count: 1 }
@@ -12,19 +12,29 @@ const sources = [
 
 function result(id: string, overrides: Record<string, unknown> = {}) {
   return {
-    id, title: "Track " + id, url: "https://cdn.example/" + id + ".mp3",
+    id,
+    title: "Track " + id,
+    url: "https://cdn.example/" + id + ".mp3",
     foreign_landing_url: "https://source.example/" + id,
-    creator: "Creator", license: "by", license_version: "4.0",
+    creator: "Creator",
+    license: "by",
+    license_version: "4.0",
     license_url: "https://creativecommons.org/licenses/by/4.0/",
-    attribution: "Creator", source: "jamendo", filetype: "mp3", duration: 90000,
+    attribution: "Creator",
+    provider: "jamendo",
+    filetype: "mp3",
+    duration: 90000,
     ...overrides
   };
 }
 
 describe("live multi-source audio discovery", () => {
-  afterEach(() => { vi.unstubAllGlobals(); resetAudioDiscoverySourceCache(); });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetAudioDiscoverySourceCache();
+  });
 
-  it("queries five live catalogues concurrently and merges unique licensed audio", async () => {
+  it("reads the real bare-array stats response and merges five live catalogues", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
@@ -32,38 +42,52 @@ describe("live multi-source audio discovery", () => {
       if (url.pathname.endsWith("/audio/stats/")) {
         return new Response(JSON.stringify(sources), { status: 200 });
       }
+
       const source = url.searchParams.get("source") || "unknown";
       const id = source === "freesound" ? "same" : source;
       return new Response(JSON.stringify({
         page_count: 2,
         results: [
-          result(id, { source, url: "https://cdn.example/" + id + ".mp3" }),
+          result(id, { provider: source, url: "https://cdn.example/" + id + ".mp3" }),
           result("nc-" + source, { license: "by-nc" }),
-          result("nd-" + source, { license: "by-nd" })
+          result("nd-" + source, { license: "by-nd", url: "https://cdn.example/nd-" + source + ".mp3" })
         ]
       }), { status: 200 });
     }));
+
     const response = await searchOpenverseAudio("afrobeats", "music", 1);
     expect(calls).toHaveLength(6);
     expect(response.sources).toHaveLength(5);
     expect(response.failedSources).toEqual([]);
-    expect(response.results).toHaveLength(5);
+    expect(response.results).toHaveLength(10);
     expect(response.hasMore).toBe(true);
-    expect(response.results.some(item => item.license.startsWith("BY-ND"))).toBe(true);\n    expect(response.results.every(item => !item.license.startsWith("BY-NC"))).toBe(true);
+    expect(response.results.some(item => item.license.startsWith("BY-ND"))).toBe(true);
+    expect(response.results.every(item => !item.license.startsWith("BY-NC"))).toBe(true);
     expect(response.results[0].duration).toBe(90);
+    expect(response.results[0].source).toBe("freesound");
+
     const searchUrls = calls.slice(1).map(value => new URL(value));
     expect(searchUrls.every(url => url.searchParams.get("q") === "afrobeats")).toBe(true);
     expect(searchUrls.every(url => url.searchParams.get("license_type") === "commercial")).toBe(true);
     expect(searchUrls.every(url => url.searchParams.get("category") === "music")).toBe(true);
   });
 
-  it("keeps successful provider results when one catalogue fails", async () => {
+  it("keeps successful results when one live catalogue fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify(sources), { status: 200 });
-      if (url.searchParams.get("source") === "freesound") return new Response("temporarily unavailable", { status: 503 });
-      return new Response(JSON.stringify({ page_count: 1, results: [result(url.searchParams.get("source") || "x")] }), { status: 200 });
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify(sources), { status: 200 });
+      }
+      if (url.searchParams.get("source") === "freesound") {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      const source = url.searchParams.get("source") || "x";
+      return new Response(JSON.stringify({
+        page_count: 1,
+        results: [result(source, { provider: source })]
+      }), { status: 200 });
     }));
+
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
     expect(response.results).toHaveLength(4);
     expect(response.failedSources).toContain("Freesound");
@@ -73,14 +97,20 @@ describe("live multi-source audio discovery", () => {
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/audio/stats/")) return new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 });
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 });
+      }
       const source = url.searchParams.get("source") || "x";
-      return new Response(JSON.stringify({ page_count: 1, results: [
-        result("http", { url: "http://cdn.example/audio.mp3" }),
-        result("unknown", { license: "sampling+" }),
-        result(source)
-      ] }), { status: 200 });
+      return new Response(JSON.stringify({
+        page_count: 1,
+        results: [
+          result("http", { url: "http://cdn.example/audio.mp3" }),
+          result("unknown", { license: "sampling+" }),
+          result(source, { provider: source })
+        ]
+      }), { status: 200 });
     }));
+
     const response = await searchOpenverseAudio("piano", "music", 1);
     expect(response.results).toHaveLength(5);
     expect(response.results.every(item => item.downloadUrl.startsWith("https://"))).toBe(true);
@@ -89,11 +119,13 @@ describe("live multi-source audio discovery", () => {
   it("uses separate music and sound-effect categories in provider requests", async () => {
     const urls: URL[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input)); urls.push(url);
+      const url = new URL(String(input));
+      urls.push(url);
       return url.pathname.endsWith("/audio/stats/")
-        ? new Response(JSON.stringify({ results: sources.slice(0, 5) }), { status: 200 })
+        ? new Response(JSON.stringify(sources.slice(0, 5)), { status: 200 })
         : new Response(JSON.stringify({ page_count: 1, results: [] }), { status: 200 });
     }));
+
     await searchOpenverseAudio("thunder", "sound_effect", 1);
     expect(urls.slice(1).every(url => url.searchParams.get("category") === "sound_effect")).toBe(true);
   });
