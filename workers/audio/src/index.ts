@@ -180,6 +180,8 @@ export default {
   async fetch(request:Request,env:Env,ctx:ExecutionContextLike):Promise<Response>{
     const url=new URL(request.url),path=url.pathname;
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Max-Age":"86400"}});
+    if(path==="/health"&&request.method==="GET") return json({ok:true,service:"nexus-audio-router",storage:{provider:"supabase-storage",configured:Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),bucket:env.SUPABASE_AUDIO_BUCKET||"nexus-audio-outputs"},providers:{elevenlabs:Boolean(env.ELEVENLABS_API_KEY),stableAudio:Boolean(env.STABILITY_API_KEY),disband:Boolean(env.DISBAND_KEY)}});
+    if(request.headers.get("Authorization")!=="Bearer "+env.NEXUS_AUDIO_WORKER_TOKEN) return json({error:"Unauthorized"},401);
     if(path==="/trends"&&request.method==="GET"){
       const region=String(url.searchParams.get("region")||"NG").toUpperCase().replace(/[^A-Z]/g,"").slice(0,2)||"NG";
       try{
@@ -188,8 +190,6 @@ export default {
         return new Response(JSON.stringify(trends),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300"}});
       }catch{return json({region,updatedAt:null,providers:[],tracks:[]},503);}
     }
-    if(path==="/health"&&request.method==="GET") return json({ok:true,service:"nexus-audio-router",storage:{provider:"supabase-storage",configured:Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),bucket:env.SUPABASE_AUDIO_BUCKET||"nexus-audio-outputs"},providers:{elevenlabs:Boolean(env.ELEVENLABS_API_KEY),stableAudio:Boolean(env.STABILITY_API_KEY),disband:Boolean(env.DISBAND_KEY)}});
-    if(request.headers.get("Authorization")!=="Bearer "+env.NEXUS_AUDIO_WORKER_TOKEN) return json({error:"Unauthorized"},401);
     if(path==="/separations"&&request.method==="POST"){
       if(!env.DISBAND_KEY) return json({error:"Disband is not configured on the NEXUS audio worker."},503);
       const form=await request.formData().catch(()=>null);
