@@ -173,10 +173,11 @@ export async function searchOpenverseAudio(
     item.status === "rejected" ? [sources[index].display_name || sources[index].source_name] : []
   );
 
-  // Some Openverse providers intermittently return empty/error responses when
-  // queried individually. Retry against the aggregated catalogue before
-  // telling the creator that no audio exists for the search.
-  if (!good.some(group => group.results.length > 0)) {
+  // A provider-specific search can return only a handful of tracks even when
+  // the wider catalogue has more. Supplement sparse pages from the aggregate
+  // catalogue, while retaining every successful provider result.
+  const providerUniqueCount = new Set(good.flatMap(group => group.results.map(item => item.downloadUrl.toLowerCase()))).size;
+  if (providerUniqueCount < 8) {
     const fallback = await Promise.allSettled(queryVariants.map(async searchTerm => {
       const params = new URLSearchParams({
         q: searchTerm,
@@ -201,7 +202,7 @@ export async function searchOpenverseAudio(
       };
     }));
     const recovered = fallback.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
-    if (recovered.some(group => group.results.length > 0)) good = recovered;
+    if (recovered.some(group => group.results.length > 0)) good = [...good, ...recovered];
   }
 
   const unique = new Map<string, AudioDiscoveryResult>();
