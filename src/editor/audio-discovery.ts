@@ -211,7 +211,11 @@ export async function searchOpenverseAudio(
 ): Promise<AudioDiscoveryPage> {
   let sources: OpenverseSource[];
   try {
-    sources = await getAudioDiscoverySources(signal);\n  } catch {\n    // Openverse directory unavailable: continue with an independent catalogue.\n    return searchInternetArchiveAudio(query, category, page, signal);\n  }
+    sources = await getAudioDiscoverySources(signal);
+  } catch {
+    // Openverse directory unavailable: continue with an independent catalogue.
+    return searchInternetArchiveAudio(query, category, page, signal);
+  }
   const baseQuery = query.trim().slice(0, 180);
   const trendMode = category === "music" && !baseQuery;
   let trendQueries: string[] = [];
