@@ -60,7 +60,7 @@ describe("live multi-source audio discovery", () => {
     expect(calls).toHaveLength(22);
     expect(response.sources).toHaveLength(7);
     expect(response.failedSources).toEqual([]);
-    expect(response.results).toHaveLength(12);
+    expect(response.results).toHaveLength(14);
     expect(response.hasMore).toBe(true);
     expect(response.results.some(item => item.license.startsWith("BY-ND"))).toBe(true);
     expect(response.results.every(item => !item.license.startsWith("BY-NC"))).toBe(true);
