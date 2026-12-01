@@ -56,3 +56,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config wrangler.toml
+
+      - name: Connect the private audio worker token
+        working-directory: cloudflare/nexus-app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXUS_AUDIO_WORKER_TOKEN: ${{ secrets.NEXUS_AUDIO_WORKER_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${NEXUS_AUDIO_WORKER_TOKEN:-}" ]; then
+            printf '%s' "$NEXUS_AUDIO_WORKER_TOKEN" | npx --yes wrangler@4 secret put NEXUS_AUDIO_ENGINE_TOKEN --config wrangler.toml
+          else
+            echo "Audio worker token is not configured; the editor will keep its normal audio fallback."
+          fi
