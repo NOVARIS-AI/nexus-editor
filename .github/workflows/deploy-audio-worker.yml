@@ -38,28 +38,49 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate deployment configuration
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Find or provision the audio jobs KV namespace
+        id: kv
         shell: bash
         run: |
           set -euo pipefail
-          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN AUDIO_JOBS_KV_ID NEXUS_AUDIO_WORKER_TOKEN SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::$name is missing. Add it to GitHub Secrets (or Variables for AUDIO_JOBS_KV_ID)."
-              exit 1
+          if [[ "${AUDIO_JOBS_KV_ID:-}" =~ ^[a-f0-9]{32}$ ]]; then
+            id="$AUDIO_JOBS_KV_ID"
+          else
+            wrangler kv namespace list --json > /tmp/nexus-kv-list.json
+            id=$(node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const list = JSON.parse(readFileSync("/tmp/nexus-kv-list.json", "utf8"));
+              const item = list.find((entry) => entry.title === "nexus-audio-router-AUDIO_JOBS");
+              process.stdout.write(item?.id || "");
+            ')
+            if [ -z "$id" ]; then
+              wrangler kv namespace create AUDIO_JOBS --json > /tmp/nexus-kv-created.json
+              id=$(node --input-type=module -e '
+                import { readFileSync } from "node:fs";
+                const result = JSON.parse(readFileSync("/tmp/nexus-kv-created.json", "utf8"));
+                process.stdout.write(result.id || result.result?.id || "");
+              ')
             fi
-          done
-          if ! [[ "$AUDIO_JOBS_KV_ID" =~ ^[a-f0-9]{32}$ ]]; then
-            echo "::error::AUDIO_JOBS_KV_ID must be the 32-character ID of an existing Cloudflare KV namespace."
+          fi
+          if ! [[ "$id" =~ ^[a-f0-9]{32}$ ]]; then
+            echo "::error::Could not find or provision the audio jobs KV namespace. Check Cloudflare KV permissions."
             exit 1
           fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Configure the audio Worker KV binding
+        env:
+          AUDIO_JOBS_KV_ID: ${{ steps.kv.outputs.id }}
+        run: |
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             const path = "workers/audio/wrangler.toml";
             const source = readFileSync(path, "utf8");
             const id = process.env.AUDIO_JOBS_KV_ID;
-            if (!source.includes("REPLACE_WITH_AUDIO_JOBS_KV_NAMESPACE_ID")) {
-              throw new Error("Expected KV namespace placeholder was not found.");
-            }
+            if (!source.includes("REPLACE_WITH_AUDIO_JOBS_KV_NAMESPACE_ID")) throw new Error("KV namespace placeholder is missing.");
             writeFileSync(path, source.replace("REPLACE_WITH_AUDIO_JOBS_KV_NAMESPACE_ID", id));
           '
 
