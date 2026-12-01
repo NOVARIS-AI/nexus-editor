@@ -209,13 +209,30 @@ export async function searchOpenverseAudio(
   page = 1,
   signal?: AbortSignal
 ): Promise<AudioDiscoveryPage> {
-  let sources: OpenverseSource[];\n  try {\n    sources = await getAudioDiscoverySources(signal);\n  } catch {\n    // Openverse directory unavailable: continue with an independent catalogue.\n    return searchInternetArchiveAudio(query, category, page, signal);\n  }
+  let sources: OpenverseSource[];
+  try {
+    sources = await getAudioDiscoverySources(signal);\n  } catch {\n    // Openverse directory unavailable: continue with an independent catalogue.\n    return searchInternetArchiveAudio(query, category, page, signal);\n  }
   const baseQuery = query.trim().slice(0, 180);
-  // Search the exact phrase plus two closely related forms per catalogue. This
-  // broadens discovery without depending on a single narrow search phrase.
+  const trendMode = category === "music" && !baseQuery;
+  let trendQueries: string[] = [];
+  if (trendMode) {
+    try {
+      const response = await fetch("/api/audio-trends?region=NG", { signal, headers: { Accept: "application/json" } });
+      if (response.ok) {
+        const data = await response.json() as { tracks?: Array<{ title?: string; artist?: string }> };
+        trendQueries = (data.tracks || []).filter(item => item?.title && item?.artist).slice(0, 3)
+          .map(item => (clean(item.title) + " " + clean(item.artist)).slice(0, 180));
+      }
+    } catch {
+      // Trend discovery is opportunistic; normal catalogue search remains available.
+    }
+  }
+  // Live chart leaders seed the default music discovery quietly in the background.
   const queryVariants = [...new Set(baseQuery
     ? [baseQuery, `${baseQuery} ${category === "music" ? "instrumental" : "sound effect"}`, `${baseQuery} ${category === "music" ? "loop" : "ambience"}`]
-    : category === "music" ? ["background music", "instrumental loop", "music bed"] : ["sound effect", "foley sound effect", "ambience"])];
+    : trendQueries.length
+      ? trendQueries
+      : category === "music" ? ["background music", "instrumental loop", "music bed"] : ["sound effect", "foley sound effect", "ambience"])];
 
   const searchProvider = async (source: OpenverseSource) => {
     const queryResponses = await Promise.allSettled(queryVariants.map(async searchTerm => {
@@ -251,6 +268,9 @@ export async function searchOpenverseAudio(
         results: providerResults
       };
     }
+
+    // Trend discovery should only return a real chart-track match, not unrelated filler.
+    if (trendMode) return { source: source.display_name || source.source_name, pageCount: 0, results: [] };
 
     // A provider may have indexed audio without matching the typed phrase.
     // Try its source collection, still applying the selected category and
@@ -353,7 +373,7 @@ export async function searchOpenverseAudio(
   // genuinely independent catalogue instead of leaving the library empty.
   if (unique.size === 0) {
     try {
-      const backup = await searchInternetArchiveAudio(query, category, page, signal);
+      const backup = await searchInternetArchiveAudio(trendMode ? (queryVariants[0] || "trending music") : query, category, page, signal);
       return {
         ...backup,
         failedSources: [...new Set([...failedSources, ...(backup.failedSources || [])])]
