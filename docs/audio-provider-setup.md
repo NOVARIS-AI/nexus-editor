@@ -8,6 +8,8 @@ NEXUS uses a server-side Cloudflare audio router. Provider keys never belong in 
 - **Stable Audio 3**: prompt-to-music, ambience, loops and sound effects. Its API is asynchronous: NEXUS stores the provider job ID and polls for the finished audio.
 - **Disband**: stem separation for vocals, instrumental drums, bass, guitar, piano and other supported stems. NEXUS uploads the selected source audio through the authenticated worker, polls the job, and imports returned stems into the media library.
 - **Wikimedia Commons**: search reusable existing audio and retain creator/licence/attribution metadata.
+- **Background trend discovery**: Cloudflare refreshes regional Apple Music and Deezer chart snapshots every six hours, merges the chart signals, and uses rising rank plus cross-chart agreement to prioritise current tracks. The editor quietly uses those track names and artists as search seeds, then searches the reusable audio catalogues; only assets that pass the existing licence checks can be imported.
+- **TikTok Commercial Music Library (optional)**: when an authorised TikTok Business account integration is configured, the worker can include TikTok's CML trend list. TikTok CML permissions and usage rights are platform-specific; those tracks are trend signals, not downloadable assets for unrestricted NEXUS exports.
 - **NEXUS local engine**: offline procedural audio fallback.
 
 ## Cloudflare setup
