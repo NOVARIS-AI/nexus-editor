@@ -14767,7 +14767,7 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 
 
 /* Keyframe property editor and selected-point affordances */
-.nexus-keyframe-properties{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:7px 10px 9px;border-top:1px solid rgba(255,255,255,.08);scrollbar-width:thin;touch-action:pan-x}
+.nexus-keyframe-toolbar{flex-wrap:wrap}.nexus-keyframe-properties{display:flex;flex:1 1 100%;align-items:center;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:7px 10px 9px;border-top:1px solid rgba(255,255,255,.08);scrollbar-width:thin;touch-action:pan-x}
 .nexus-keyframe-properties label{display:flex;flex-direction:column;gap:4px;min-width:70px;color:var(--muted,#a6a6b5);font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .nexus-keyframe-properties input,.nexus-keyframe-properties select{width:100%;min-width:68px;height:30px;padding:3px 6px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(8,10,18,.92);color:var(--text,#f7f7fb);font-size:11px}
 .editor-keyframe-dot.selected i{width:11px;height:11px;background:#a78bfa;border:2px solid #fff;box-shadow:0 0 0 3px rgba(167,139,250,.32),0 0 12px #a78bfa}
