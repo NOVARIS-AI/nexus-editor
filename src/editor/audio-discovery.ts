@@ -168,9 +168,9 @@ export async function searchInternetArchiveAudio(
 
     const files = (metadata.files || []).filter(file => {
       const name = String(file.name || "").toLowerCase();
-      return /\\.(mp3|ogg|oga|wav|m4a)$/i.test(name) && !name.includes("_64kb") && !name.includes("sample");
+      return /\.(mp3|ogg|oga|wav|m4a)$/i.test(name) && !name.includes("_64kb") && !name.includes("sample");
     });
-    const file = files.find(item => /\\.mp3$/i.test(item.name || "")) || files[0];
+    const file = files.find(item => /\.mp3$/i.test(item.name || "")) || files[0];
     if (!file?.name) return null;
     const downloadUrl = safeHttps("https://archive.org/download/" + encodeURIComponent(doc.identifier) + "/" + file.name.split("/").map(encodeURIComponent).join("/"));
     const pageUrl = safeHttps("https://archive.org/details/" + encodeURIComponent(doc.identifier));
