@@ -1607,3 +1607,23 @@ body .nexus-text-overlay[contenteditable="true"]{
     font-size:12px!important;
   }
 }
+
+/* Direct-manipulation preview: no separate keyframe strip. */
+.nexus-shell .nexus-preview-gesture-hint{
+  position:relative;
+  z-index:4;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:24px;
+  padding:4px 10px;
+  color:#bdb5ca;
+  background:rgba(20,18,25,.88);
+  border-top:1px solid rgba(198,164,255,.16);
+  font-size:10px;
+  letter-spacing:.01em;
+  text-align:center;
+  pointer-events:none;
+}
+.nexus-shell .editor-preview-frame video,
+.nexus-shell .editor-preview-frame>img{touch-action:none}
