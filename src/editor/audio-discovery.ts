@@ -223,37 +223,39 @@ export async function searchOpenverseAudio(
       : []
   );
 
-  // A provider-specific search can return only a handful of tracks even when
-  // the wider catalogue has more. Supplement sparse pages from the aggregate
-  // catalogue, while retaining every successful provider result.
-  const providerUniqueCount = new Set(good.flatMap(group => group.results.map(item => item.downloadUrl.toLowerCase()))).size;
-  if (providerUniqueCount < 8) {
-    const fallback = await Promise.allSettled(queryVariants.map(async searchTerm => {
-      const params = new URLSearchParams({
-        q: searchTerm,
-        category,
-        license_type: "commercial",
-        page: String(page),
-        page_size: "30",
-        mature: "false"
-      });
-      const response = await fetch(API + "/audio/?" + params.toString(), {
-        signal,
-        headers: { Accept: "application/json" }
-      });
-      if (!response.ok) throw new Error("Aggregated audio search failed");
-      const data = await response.json() as OpenverseResponse;
-      return {
-        source: "Openverse global catalogue",
-        pageCount: Number(data.page_count || 0),
-        results: (data.results || [])
-          .map(mapResult)
-          .filter((item): item is AudioDiscoveryResult => Boolean(item))
-      };
-    }));
-    const recovered = fallback.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
-    if (recovered.some(group => group.results.length > 0)) good = [...good, ...recovered];
-  }
+  // Always run one global search excluding Wikimedia. Some Openverse source
+  // directories are incomplete or a source-specific query can return no usable
+  // commercial licences; this keeps other catalogues discoverable even when
+  // Wikimedia alone already produced a large page.
+  const fallback = await Promise.allSettled(queryVariants.map(async searchTerm => {
+    const params = new URLSearchParams({
+      q: searchTerm,
+      excluded_source: "wikimedia_audio",
+      category,
+      license_type: "commercial",
+      page: String(page),
+      page_size: "30",
+      mature: "false"
+    });
+    const response = await fetch(API + "/audio/?" + params.toString(), {
+      signal,
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Non-Wikimedia audio search failed");
+    const data = await response.json() as OpenverseResponse;
+    const results = (data.results || [])
+      .map(mapResult)
+      .filter((item): item is AudioDiscoveryResult => Boolean(item))
+      .filter(item => !/^(wikimedia_audio|wikimedia)$/i.test(item.source));
+    return {
+      source: "Other catalogues (excluding Wikimedia)",
+      pageCount: Number(data.page_count || 0),
+      results
+    };
+  }));
+  const recovered = fallback.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+  if (recovered.some(group => group.results.length > 0)) good = [...good, ...recovered];
+  else if (fallback.every(item => item.status === "rejected")) failedSources.push("Other catalogues (excluding Wikimedia)");
 
   const unique = new Map<string, AudioDiscoveryResult>();
   for (const group of good) {
@@ -266,7 +268,7 @@ export async function searchOpenverseAudio(
   return {
     results: [...unique.values()],
     hasMore: good.some(item => page < item.pageCount),
-    sources: good.filter(group => group.results.length > 0).map(item => item.source),
+    sources: [...new Set(good.filter(group => group.results.length > 0).map(item => item.source))],
     failedSources
   };
 }
