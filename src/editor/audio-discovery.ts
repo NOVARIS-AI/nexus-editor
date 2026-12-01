@@ -133,7 +133,7 @@ export async function searchOpenverseAudio(
     ? [baseQuery, `${baseQuery} ${category === "music" ? "instrumental" : "sound effect"}`, `${baseQuery} ${category === "music" ? "loop" : "ambience"}`]
     : category === "music" ? ["background music", "instrumental loop", "music bed"] : ["sound effect", "foley sound effect", "ambience"])];
 
-  const requests = sources.map(async source => {
+  const searchProvider = async (source: OpenverseSource) => {
     const queryResponses = await Promise.allSettled(queryVariants.map(async searchTerm => {
       const params = new URLSearchParams({
         q: searchTerm,
@@ -168,12 +168,14 @@ export async function searchOpenverseAudio(
       };
     }
 
-    // Some providers have indexed audio but return no matches for a text query.
-    // Ask for that provider's recent collection, then keep only the requested
-    // audio category and licences that permit commercial use.
+    // A provider may have indexed audio without matching the typed phrase.
+    // Try its source collection, still applying the selected category and
+    // the same commercial-use licence filter in mapResult.
     const collectionParams = new URLSearchParams({
       unstable__collection: "source",
       source: source.source_name,
+      category,
+      license_type: "commercial",
       page: String(page),
       page_size: "30",
       mature: "false"
@@ -185,7 +187,6 @@ export async function searchOpenverseAudio(
     if (!collectionResponse.ok) throw new Error(source.display_name || source.source_name);
     const collection = await collectionResponse.json() as OpenverseResponse;
     const collectionResults = (collection.results || [])
-      .filter(item => !item.category || item.category === category)
       .map(mapResult)
       .filter((item): item is AudioDiscoveryResult => Boolean(item));
     if (!collectionResults.length) throw new Error(source.display_name || source.source_name);
@@ -194,9 +195,23 @@ export async function searchOpenverseAudio(
       pageCount: Number(collection.page_count || 0),
       results: collectionResults
     };
-  });
+  };
 
-  const settled = await Promise.allSettled(requests);
+  // Do not fire every catalogue request at once: Openverse can throttle a
+  // burst of parallel provider searches, which previously made one source
+  // dominate the visible results. Small batches keep discovery broad and
+  // predictable on mobile networks.
+  const settled: PromiseSettledResult<{
+    source: string;
+    pageCount: number;
+    results: AudioDiscoveryResult[];
+  }>[] = [];
+  const PROVIDER_BATCH_SIZE = 4;
+  for (let offset = 0; offset < sources.length; offset += PROVIDER_BATCH_SIZE) {
+    const batch = sources.slice(offset, offset + PROVIDER_BATCH_SIZE);
+    settled.push(...await Promise.allSettled(batch.map(searchProvider)));
+  }
+
   let good = settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
   const failedSources = settled.flatMap((item, index) =>
     item.status === "rejected" ? [sources[index].display_name || sources[index].source_name] : []
