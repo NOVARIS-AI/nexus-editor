@@ -37,6 +37,35 @@ describe("NEXUS Cloudflare audio router",()=>{
     expect(response.status).toBe(401);
   });
 
+  it("builds and caches regional trends from independent chart providers",async()=>{
+    const calls:string[]=[];
+    vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL)=>{
+      const url=String(input);calls.push(url);
+      if(url.includes("rss.applemarketingtools.com"))return new Response(JSON.stringify({feed:{results:[
+        {name:"Rising Song",artistName:"New Artist",url:"https://music.apple.com/ng/song/rising-song"},
+        {name:"Second Song",artistName:"Another Artist",url:"https://music.apple.com/ng/song/second-song"}
+      ]}}),{status:200});
+      if(url.includes("api.deezer.com/chart/0/tracks"))return new Response(JSON.stringify({data:[
+        {title:"Rising Song",artist:{name:"New Artist"},link:"https://www.deezer.com/track/1"},
+        {title:"Deezer Song",artist:{name:"Deezer Artist"},link:"https://www.deezer.com/track/2"}
+      ]}),{status:200});
+      return new Response("unexpected", {status:500});
+    }));
+    const env=environment();
+    const first=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG"),env,context() as any);
+    expect(first.status).toBe(200);
+    const payload=await first.json() as any;
+    expect(payload.region).toBe("NG");
+    expect(payload.providers).toContain("Apple Music Charts");
+    expect(payload.providers).toContain("Deezer Charts");
+    expect(payload.tracks.find((item:any)=>item.title==="Rising Song").sources).toHaveLength(2);
+    expect(payload.tracks.length).toBe(3);
+    const callsAfterFirst=calls.length;
+    const second=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG"),env,context() as any);
+    expect(second.status).toBe(200);
+    expect(calls).toHaveLength(callsAfterFirst);
+  });
+
   it("polls Stable Audio async jobs and stores private Supabase Storage output",async()=>{
     const storage=new MemoryStorage();
     const fakeFetch=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
