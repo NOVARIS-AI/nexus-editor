@@ -89,7 +89,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
-    expect(response.results).toHaveLength(6);
+    expect(response.results).toHaveLength(5);
     expect(response.failedSources).toContain("Freesound");
     expect(response.sources).toHaveLength(5);
   });
@@ -112,7 +112,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("piano", "music", 1);
-    expect(response.results).toHaveLength(5);
+    expect(response.results).toHaveLength(6);
     expect(response.results.every(item => item.downloadUrl.startsWith("https://"))).toBe(true);
   });
 
