@@ -3,6 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-20"
 workers_dev = true
 
+[triggers]
+crons = ["0 */6 * * *"]
+
 [[kv_namespaces]]
 binding = "AUDIO_JOBS"
 id = "REPLACE_WITH_AUDIO_JOBS_KV_NAMESPACE_ID"
