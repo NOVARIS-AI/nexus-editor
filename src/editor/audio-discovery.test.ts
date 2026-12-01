@@ -56,10 +56,10 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("afrobeats", "music", 1);
-    expect(calls).toHaveLength(16);
-    expect(response.sources).toHaveLength(5);
+    expect(calls).toHaveLength(19);
+    expect(response.sources).toHaveLength(6);
     expect(response.failedSources).toEqual([]);
-    expect(response.results).toHaveLength(10);
+    expect(response.results).toHaveLength(12);
     expect(response.hasMore).toBe(true);
     expect(response.results.some(item => item.license.startsWith("BY-ND"))).toBe(true);
     expect(response.results.every(item => !item.license.startsWith("BY-NC"))).toBe(true);
@@ -91,7 +91,7 @@ describe("live multi-source audio discovery", () => {
     const response = await searchOpenverseAudio("rain", "sound_effect", 1);
     expect(response.results).toHaveLength(5);
     expect(response.failedSources).toContain("Freesound");
-    expect(response.sources).toHaveLength(7);
+    expect(response.sources).toHaveLength(8);
   });
 
   it("rejects insecure media URLs and unknown licence identifiers", async () => {
@@ -112,7 +112,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("piano", "music", 1);
-    expect(response.results).toHaveLength(6);
+    expect(response.results).toHaveLength(12);
     expect(response.results.every(item => item.downloadUrl.startsWith("https://"))).toBe(true);
   });
 
@@ -127,6 +127,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     await searchOpenverseAudio("thunder", "sound_effect", 1);
-    expect(urls.slice(1).every(url => url.searchParams.get("category") === "sound_effect")).toBe(true);
+    expect(urls.slice(1).filter(url => url.searchParams.has("category")).every(url => url.searchParams.get("category") === "sound_effect")).toBe(true);
+    expect(urls.filter(url => url.searchParams.get("unstable__collection") === "source")).toHaveLength(5);
   });
 });
