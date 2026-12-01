@@ -209,13 +209,6 @@ export async function searchOpenverseAudio(
   page = 1,
   signal?: AbortSignal
 ): Promise<AudioDiscoveryPage> {
-  let sources: OpenverseSource[];
-  try {
-    sources = await getAudioDiscoverySources(signal);
-  } catch {
-    // Openverse directory unavailable: continue with an independent catalogue.
-    return searchInternetArchiveAudio(query, category, page, signal);
-  }
   const baseQuery = query.trim().slice(0, 180);
   const trendMode = category === "music" && !baseQuery;
   let trendQueries: string[] = [];
@@ -230,6 +223,13 @@ export async function searchOpenverseAudio(
     } catch {
       // Trend discovery is opportunistic; normal catalogue search remains available.
     }
+  }
+  let sources: OpenverseSource[];
+  try {
+    sources = await getAudioDiscoverySources(signal);
+  } catch {
+    // Preserve the live chart seed when Openverse itself is unavailable.
+    return searchInternetArchiveAudio(trendMode ? (trendQueries[0] || "trending music") : query, category, page, signal);
   }
   // Live chart leaders seed the default music discovery quietly in the background.
   const queryVariants = [...new Set(baseQuery
