@@ -113,7 +113,7 @@ function mapResult(item: OpenverseAudio): AudioDiscoveryResult | null {
     licenseUrl: safeHttps(item.license_url),
     attribution: clean(item.attribution) || creator || "Creator not listed",
     mimeType,
-    source: clean(item.provider || item.source) || "Openverse",
+    source: clean(item.source || item.provider) || "Openverse",
     // Openverse reports duration in milliseconds.
     duration: Number.isFinite(item.duration) ? Number(item.duration) / 1000 : undefined
   };
@@ -201,20 +201,26 @@ export async function searchOpenverseAudio(
   // burst of parallel provider searches, which previously made one source
   // dominate the visible results. Small batches keep discovery broad and
   // predictable on mobile networks.
-  const settled: PromiseSettledResult<{
-    source: string;
-    pageCount: number;
-    results: AudioDiscoveryResult[];
-  }>[] = [];
+  const settled: Array<{
+    catalogue: OpenverseSource;
+    outcome: PromiseSettledResult<{
+      source: string;
+      pageCount: number;
+      results: AudioDiscoveryResult[];
+    }>;
+  }> = [];
   const PROVIDER_BATCH_SIZE = 4;
   for (let offset = 0; offset < sources.length; offset += PROVIDER_BATCH_SIZE) {
     const batch = sources.slice(offset, offset + PROVIDER_BATCH_SIZE);
-    settled.push(...await Promise.allSettled(batch.map(searchProvider)));
+    const outcomes = await Promise.allSettled(batch.map(searchProvider));
+    outcomes.forEach((outcome, index) => settled.push({ catalogue: batch[index], outcome }));
   }
 
-  let good = settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
-  const failedSources = settled.flatMap((item, index) =>
-    item.status === "rejected" ? [sources[index].display_name || sources[index].source_name] : []
+  let good = settled.flatMap(item => item.outcome.status === "fulfilled" ? [item.outcome.value] : []);
+  const failedSources = settled.flatMap(item =>
+    item.outcome.status === "rejected"
+      ? [item.catalogue.display_name || item.catalogue.source_name]
+      : []
   );
 
   // A provider-specific search can return only a handful of tracks even when
