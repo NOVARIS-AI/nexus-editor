@@ -458,6 +458,7 @@ export default function App() {
   // A previous session is offered as a recoverable draft, never opened automatically.
   const [workspaceHasBeenOpened, setWorkspaceHasBeenOpened] = useState(false);
   const [page, setPage] = useState<Page>("home");
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<{kind:"new"}|{kind:"navigate";page:Page}|null>(null);
   const [workspaceSetupVisible, setWorkspaceSetupVisible] = useState(() => !["complete","skipped"].includes(localStorage.getItem("nexus-workspace-setup") || ""));
   const finishWorkspaceSetup = () => { localStorage.setItem("nexus-workspace-setup", "complete"); setWorkspaceSetupVisible(false); };
   const skipWorkspaceSetup = () => { localStorage.setItem("nexus-workspace-setup", "skipped"); setWorkspaceSetupVisible(false); };
@@ -2620,7 +2621,7 @@ export default function App() {
     setExportFps(profile.fps);
     setStatus("Export preset applied: " + preset + ". You can still customise quality and frame rate.");
   }
-  async function saveCurrentProject() {
+  async function saveCurrentProject(): Promise<boolean> {
     try {
       if (isNativeAndroid()) {
         const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
@@ -2631,8 +2632,10 @@ export default function App() {
         downloadProject(project, assets);
         setStatus("Project backup downloaded. Keep the original media files so you can relink them when reopening.");
       }
+      return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not save the project backup.");
+      return false;
     }
   }
   async function startVideoExport(options: { returnBlob?: boolean } = {}): Promise<Blob | null> {
@@ -4108,7 +4111,7 @@ export default function App() {
       setStatus(error instanceof Error ? error.message : "Could not open this project file");
     }
   }
-  function startNewProject() {
+  function beginNewProject() {
     setWorkspaceHasBeenOpened(true);
     setRecoveryDraft(null);
     assets.forEach(item => { if (item.objectUrl) URL.revokeObjectURL(item.objectUrl); });
@@ -4119,6 +4122,33 @@ export default function App() {
     setTrackMix({}); setBeatMarkers([]); setPlayhead(0); setAspectRatio("16:9");
     setPage("editor"); setEditorView("workspace"); setActiveTool("edit"); setActiveSubtool("select");
     setStatus("New project ready · import your media to begin.");
+  }
+  function startNewProject() {
+    const hasWork = clips.length > 0 || textLayers.length > 0 || imageLayers.length > 0 || assets.length > 0;
+    if (page === "editor" && hasWork) { setPendingLeaveAction({kind:"new"}); return; }
+    beginNewProject();
+  }
+  function requestPageChange(next: Page) {
+    const hasWork = clips.length > 0 || textLayers.length > 0 || imageLayers.length > 0 || assets.length > 0;
+    if (page === "editor" && next !== "editor" && hasWork) { setPendingLeaveAction({kind:"navigate",page:next}); return; }
+    setPage(next);
+    setAiWorkspaceOpen(false);
+    if (next === "editor") setEditorView("dashboard");
+  }
+  async function finishPendingLeave(save: boolean) {
+    const action = pendingLeaveAction;
+    if (!action) return;
+    if (save) {
+      const saved = await saveCurrentProject();
+      if (!saved) return;
+    }
+    setPendingLeaveAction(null);
+    if (action.kind === "new") beginNewProject();
+    else {
+      setPage(action.page);
+      setAiWorkspaceOpen(false);
+      if (action.page === "editor") setEditorView("dashboard");
+    }
   }
   function applyCreativeTemplate(template: typeof CREATIVE_TEMPLATES[number]) {
     const duration = template.seconds;
