@@ -56,7 +56,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("afrobeats", "music", 1);
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(16);
     expect(response.sources).toHaveLength(5);
     expect(response.failedSources).toEqual([]);
     expect(response.results).toHaveLength(10);
@@ -67,7 +67,7 @@ describe("live multi-source audio discovery", () => {
     expect(response.results[0].source).toBe("freesound");
 
     const searchUrls = calls.slice(1).map(value => new URL(value));
-    expect(searchUrls.every(url => url.searchParams.get("q") === "afrobeats")).toBe(true);
+    expect(new Set(searchUrls.map(url => url.searchParams.get("q"))).toEqual(new Set(["afrobeats", "afrobeats instrumental", "afrobeats loop"]));
     expect(searchUrls.every(url => url.searchParams.get("license_type") === "commercial")).toBe(true);
     expect(searchUrls.every(url => url.searchParams.get("category") === "music")).toBe(true);
   });
