@@ -14764,3 +14764,11 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 .nexus-recovery-card{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:20px 0;padding:20px 22px;border:1px solid rgba(168,120,255,.34);border-radius:20px;background:linear-gradient(120deg,rgba(124,58,237,.13),rgba(34,211,238,.06));box-shadow:0 14px 36px rgba(0,0,0,.14)}
 .nexus-recovery-card h2{margin:5px 0 6px;font-size:20px}.nexus-recovery-card p{margin:0;color:var(--muted,#a6a6b5);font-size:13px;line-height:1.5}.nexus-recovery-actions{display:flex;gap:9px;flex-wrap:wrap;flex-shrink:0}
 @media(max-width:640px){.nexus-recovery-card{align-items:stretch;flex-direction:column;padding:16px}.nexus-recovery-actions{display:grid;grid-template-columns:1fr 1fr}.nexus-recovery-actions button{min-height:42px}}
+
+
+/* Keyframe property editor and selected-point affordances */
+.nexus-keyframe-properties{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:7px 10px 9px;border-top:1px solid rgba(255,255,255,.08);scrollbar-width:thin;touch-action:pan-x}
+.nexus-keyframe-properties label{display:flex;flex-direction:column;gap:4px;min-width:70px;color:var(--muted,#a6a6b5);font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.nexus-keyframe-properties input,.nexus-keyframe-properties select{width:100%;min-width:68px;height:30px;padding:3px 6px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(8,10,18,.92);color:var(--text,#f7f7fb);font-size:11px}
+.editor-keyframe-dot.selected i{width:11px;height:11px;background:#a78bfa;border:2px solid #fff;box-shadow:0 0 0 3px rgba(167,139,250,.32),0 0 12px #a78bfa}
+@media(max-width:620px){.nexus-keyframe-properties{gap:6px;padding:7px 8px}.nexus-keyframe-properties label{min-width:64px}}
