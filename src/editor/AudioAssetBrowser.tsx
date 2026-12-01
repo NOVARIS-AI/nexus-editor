@@ -39,7 +39,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
-  const category = tab === "effects" ? "sound_effect" : "music";
+  const category = tab === "effects" ? "sound_effect" : "music";\n  const sourceCount = loadedSources.length + failedSources.length;
 
   const loadPage = useCallback(async (nextPage: number, replace = false) => {
     if (inFlightRef.current) return;
@@ -135,7 +135,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
       <span>{loadedSources.length}/5 online</span>
     </div>
     <div className="nexus-audio-actions">
-      <button disabled={busy} onClick={() => setActiveQuery(query.trim())}><Search size={15}/>{busy ? "Searching…" : "Search all sources"}</button>
+      <button disabled={busy || loadingMore} onClick={() => submitSearch()}><Search size={15}/>{busy ? "Searching…" : "Search all sources"}</button>
       <button onClick={onImport}><Upload size={15}/> Import from device</button>
       <button aria-label="Refresh audio results" disabled={busy} onClick={() => void loadPage(1, true)}><RefreshCw size={15}/></button>
     </div>
