@@ -137,7 +137,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
     <label className="nexus-audio-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") submitSearch(); }} placeholder={tab === "effects" ? "Search whoosh, rain, applause, drums…" : "Search Afrobeats, piano, ambient, guitar…"}/></label>
     <div className="nexus-audio-presets" aria-label="Popular audio searches">{QUICK_PRESETS[tab].map(preset => <button key={preset} type="button" onClick={() => submitSearch(preset)}>{preset}</button>)}</div>
     <div className="nexus-audio-source">
-      <div><b>Live source network</b><small>Searching every available catalogue (up to five) concurrently. Commercial-use licences only.</small></div>
+      <div><b>Live source network</b><small>Searching every available catalogue in small batches. Commercial-use licences only.</small></div>
       <span>{sourceCount ? loadedSources.length + "/" + sourceCount + " online" : "Discovering sources…"}</span>
     </div>
     <div className="nexus-audio-actions">
