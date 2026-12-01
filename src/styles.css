@@ -14772,3 +14772,8 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 .nexus-keyframe-properties input,.nexus-keyframe-properties select{width:100%;min-width:68px;height:30px;padding:3px 6px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(8,10,18,.92);color:var(--text,#f7f7fb);font-size:11px}
 .editor-keyframe-dot.selected i{width:11px;height:11px;background:#a78bfa;border:2px solid #fff;box-shadow:0 0 0 3px rgba(167,139,250,.32),0 0 12px #a78bfa}
 @media(max-width:620px){.nexus-keyframe-properties{gap:6px;padding:7px 8px}.nexus-keyframe-properties label{min-width:64px}}
+
+.nexus-text-content-field{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.035)}
+.nexus-text-content-field>span{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#a6a6b5)}
+.nexus-text-content-field textarea{width:100%;min-height:58px;resize:vertical;padding:9px 10px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(5,7,14,.86);color:var(--text,#f7f7fb);font:inherit;font-size:13px;line-height:1.4;outline:none}
+.nexus-text-content-field textarea:focus{border-color:#9b87ff;box-shadow:0 0 0 2px rgba(155,135,255,.16)}
