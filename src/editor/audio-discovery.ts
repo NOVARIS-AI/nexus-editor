@@ -65,7 +65,7 @@ function mapResult(item: OpenverseAudio): AudioDiscoveryResult | null {
     id: String(item.id), title: clean(item.title) || "Untitled audio",
     pageUrl, downloadUrl, creator, license: license.toUpperCase() + (item.license_version ? " " + clean(item.license_version) : ""),
     licenseUrl: safeHttps(item.license_url), attribution: clean(item.attribution) || creator || "Creator not listed",
-    mimeType, source, duration: Number.isFinite(item.duration) ? item.duration : undefined
+    mimeType, source, duration: Number.isFinite(item.duration) ? Number(item.duration) / 1000 : undefined
   };
 }
 
