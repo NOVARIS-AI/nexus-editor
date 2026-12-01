@@ -39,7 +39,8 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
-  const category = tab === "effects" ? "sound_effect" : "music";\n  const sourceCount = loadedSources.length + failedSources.length;
+  const category = tab === "effects" ? "sound_effect" : "music";
+  const sourceCount = loadedSources.length + failedSources.length;
 
   const loadPage = useCallback(async (nextPage: number, replace = false) => {
     if (inFlightRef.current) return;
@@ -64,7 +65,7 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
       const total = data.results.length;
       setMessage(total
         ? (replace ? "Found " : "Loaded ") + total + " new licensed " + (tab === "effects" ? "sound effects" : "music tracks") + " from " + data.sources.length + " live sources."
-        : data.failedSources.length === 5
+        : data.failedSources.length > 0 && data.sources.length === 0
           ? "The live audio catalogues could not be reached. Try again in a moment."
           : "No matching licensed audio on this page. Try another search.");
     } catch (error) {
@@ -118,8 +119,13 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
   }
 
   function submitSearch(value = query) {
+    const nextQuery = value.trim();
     setQuery(value);
-    setActiveQuery(value.trim());
+    if (nextQuery === activeQuery) {
+      void loadPage(1, true);
+    } else {
+      setActiveQuery(nextQuery);
+    }
   }
 
   return <section className="nexus-audio-library">
@@ -131,8 +137,8 @@ export function AudioAssetBrowser({ onImport, onAddAudio }: Props) {
     <label className="nexus-audio-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") submitSearch(); }} placeholder={tab === "effects" ? "Search whoosh, rain, applause, drums…" : "Search Afrobeats, piano, ambient, guitar…"}/></label>
     <div className="nexus-audio-presets" aria-label="Popular audio searches">{QUICK_PRESETS[tab].map(preset => <button key={preset} type="button" onClick={() => submitSearch(preset)}>{preset}</button>)}</div>
     <div className="nexus-audio-source">
-      <div><b>Live source network</b><small>Searching up to five catalogues at the same time. Only commercially reusable licences are shown.</small></div>
-      <span>{loadedSources.length}/5 online</span>
+      <div><b>Live source network</b><small>Searching every available catalogue (up to five) concurrently. Commercial-use licences only.</small></div>
+      <span>{sourceCount ? loadedSources.length + "/" + sourceCount + " online" : "Discovering sources…"}</span>
     </div>
     <div className="nexus-audio-actions">
       <button disabled={busy || loadingMore} onClick={() => submitSearch()}><Search size={15}/>{busy ? "Searching…" : "Search all sources"}</button>
