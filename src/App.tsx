@@ -127,7 +127,7 @@ import {
   Volume2, Crop, Type, Sticker, ImagePlus, Gauge, Share2, CheckCircle2, RotateCcw, Palette, AudioLines, GitBranch, ShieldCheck, Undo2, Redo2, Diamond, Camera, Lock, Unlock, Pencil
 } from "lucide-react";
 import type { ClipKeyframe, ClipKeyframeProperty, MediaAsset, TimelineClip, TimelineImageLayer, TimelineTextLayer, TimelineTrack } from "./types";
-import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe } from "./editor/clip-keyframes";
+import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe, upsertGestureKeyframe } from "./editor/clip-keyframes";
 import { AudioAssetBrowser } from "./editor/AudioAssetBrowser";
 import GameStudio from "./editor/GameStudio";
 import { LiveCameraStudio } from "./editor/LiveCameraStudio";
@@ -2295,17 +2295,16 @@ export default function App() {
       const next = { ...clip, ...patch };
       const time = Math.max(0, Math.min(clipDuration(clip), localTime));
       const motion = getPreviewLayerMotion(clip);
+      const base = { zoom: clip.zoom ?? 100, rotation: clip.rotation ?? 0, offsetX: clip.offsetX ?? 0, offsetY: clip.offsetY ?? 0, opacity: clip.opacity ?? 1 };
       const current = {
-        time,
         zoom: patch.zoom ?? motion.zoom,
         rotation: patch.rotation ?? motion.rotation,
         offsetX: patch.offsetX ?? motion.offsetX,
         offsetY: patch.offsetY ?? motion.offsetY,
-        opacity: patch.opacity ?? motion.opacity,
-        easing: "ease-in-out" as const
+        opacity: patch.opacity ?? motion.opacity
       };
       const properties = (Object.keys(patch) as (keyof TimelineClip)[]).filter((key): key is ClipKeyframeProperty => ["zoom","rotation","offsetX","offsetY","opacity"].includes(key));
-      next.keyframes = upsertClipPropertyKeyframe(clip.keyframes||[],current,time,properties.length?properties:["offsetX","offsetY"]);
+      next.keyframes = upsertGestureKeyframe(clip.keyframes || [], base, current, time, properties.length ? properties : ["offsetX","offsetY"]);
       return next;
     }));
   }
