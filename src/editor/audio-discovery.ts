@@ -126,29 +126,44 @@ export async function searchOpenverseAudio(
   signal?: AbortSignal
 ): Promise<AudioDiscoveryPage> {
   const sources = await getAudioDiscoverySources(signal);
-  const requests = sources.map(async source => {
-    const params = new URLSearchParams({
-      q: query.trim().slice(0, 180) || (category === "music" ? "background music" : "sound effect"),
-      source: source.source_name,
-      category,
-      license_type: "commercial",
-      page: String(page),
-      page_size: "20",
-      mature: "false"
-    });
-    const response = await fetch(API + "/audio/?" + params.toString(), {
-      signal,
-      headers: { Accept: "application/json" }
-    });
-    if (!response.ok) throw new Error(source.display_name || source.source_name);
+  const baseQuery = query.trim().slice(0, 180);
+  // Search the exact phrase plus two closely related forms per catalogue. This
+  // broadens discovery without depending on a single narrow search phrase.
+  const queryVariants = [...new Set(baseQuery
+    ? [baseQuery, `${baseQuery} ${category === "music" ? "instrumental" : "sound effect"}`, `${baseQuery} ${category === "music" ? "loop" : "ambience"}`]
+    : category === "music" ? ["background music", "instrumental loop", "music bed"] : ["sound effect", "foley sound effect", "ambience"])];
 
-    const data = await response.json() as OpenverseResponse;
+  const requests = sources.map(async source => {
+    const queryResponses = await Promise.allSettled(queryVariants.map(async searchTerm => {
+      const params = new URLSearchParams({
+        q: searchTerm,
+        source: source.source_name,
+        category,
+        license_type: "commercial",
+        page: String(page),
+        page_size: "20",
+        mature: "false"
+      });
+      const response = await fetch(API + "/audio/?" + params.toString(), {
+        signal,
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error(source.display_name || source.source_name);
+
+      const data = await response.json() as OpenverseResponse;
+      return {
+        pageCount: Number(data.page_count || 0),
+        results: (data.results || [])
+          .map(mapResult)
+          .filter((item): item is AudioDiscoveryResult => Boolean(item))
+      };
+    }));
+    const successful = queryResponses.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+    if (!successful.length) throw new Error(source.display_name || source.source_name);
     return {
       source: source.display_name || source.source_name,
-      pageCount: Number(data.page_count || 0),
-      results: (data.results || [])
-        .map(mapResult)
-        .filter((item): item is AudioDiscoveryResult => Boolean(item))
+      pageCount: Math.max(0, ...successful.map(item => item.pageCount)),
+      results: successful.flatMap(item => item.results)
     };
   });
 
