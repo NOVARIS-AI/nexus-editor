@@ -119,13 +119,97 @@ function mapResult(item: OpenverseAudio): AudioDiscoveryResult | null {
   };
 }
 
+type ArchiveSearchResponse = { response?: { docs?: Array<{ identifier?: string; title?: string; creator?: string | string[]; licenseurl?: string | string[] }> } };
+type ArchiveMetadata = { metadata?: { title?: string; creator?: string; licenseurl?: string; mediatype?: string; date?: string }; files?: Array<{ name?: string; format?: string; source?: string; length?: string }> };
+
+const archiveLicense = (value: string) => {
+  const license = value.toLowerCase();
+  if (license.includes("publicdomain") || license.includes("zero/1.0")) return { id: "cc0", label: "CC0 / Public Domain" };
+  if (license.includes("/by-sa/")) return { id: "by-sa", label: "CC BY-SA" };
+  if (license.includes("/by-nd/")) return { id: "by-nd", label: "CC BY-ND" };
+  if (license.includes("/by/")) return { id: "by", label: "CC BY" };
+  return null;
+};
+
+/** Independent backup catalogue: Internet Archive's public metadata/search APIs. */
+export async function searchInternetArchiveAudio(
+  query: string,
+  category: "music" | "sound_effect",
+  page = 1,
+  signal?: AbortSignal
+): Promise<AudioDiscoveryPage> {
+  const terms = query.trim().slice(0, 120) || (category === "music" ? "instrumental music" : "sound effect");
+  const searchParams = new URLSearchParams({
+    q: `(${terms}) AND mediatype:audio`,
+    fl: "identifier,title,creator,licenseurl",
+    rows: "12",
+    page: String(page),
+    output: "json"
+  });
+  const searchResponse = await fetch("https://archive.org/advancedsearch.php?" + searchParams.toString(), {
+    signal,
+    headers: { Accept: "application/json" }
+  });
+  if (!searchResponse.ok) throw new Error("Internet Archive audio search is unavailable.");
+  const searchData = await searchResponse.json() as ArchiveSearchResponse;
+  const docs = searchData.response?.docs || [];
+
+  const settled = await Promise.allSettled(docs.map(async doc => {
+    if (!doc.identifier) return null;
+    const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(doc.identifier), {
+      signal,
+      headers: { Accept: "application/json" }
+    });
+    if (!metadataResponse.ok) return null;
+    const metadata = await metadataResponse.json() as ArchiveMetadata;
+    const licenseUrl = String(metadata.metadata?.licenseurl || (Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl) || "");
+    const accepted = archiveLicense(licenseUrl);
+    if (!accepted) return null;
+
+    const files = (metadata.files || []).filter(file => {
+      const name = String(file.name || "").toLowerCase();
+      return /\\.(mp3|ogg|oga|wav|m4a)$/i.test(name) && !name.includes("_64kb") && !name.includes("sample");
+    });
+    const file = files.find(item => /\\.mp3$/i.test(item.name || "")) || files[0];
+    if (!file?.name) return null;
+    const downloadUrl = safeHttps("https://archive.org/download/" + encodeURIComponent(doc.identifier) + "/" + file.name.split("/").map(encodeURIComponent).join("/"));
+    const pageUrl = safeHttps("https://archive.org/details/" + encodeURIComponent(doc.identifier));
+    if (!downloadUrl || !pageUrl) return null;
+    const creator = clean(metadata.metadata?.creator || (Array.isArray(doc.creator) ? doc.creator.join(", ") : doc.creator));
+    const title = clean(metadata.metadata?.title || doc.title) || "Untitled audio";
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const mimeType = extension === "mp3" ? "audio/mpeg" : extension === "wav" ? "audio/wav" : extension === "m4a" ? "audio/mp4" : "audio/ogg";
+    const duration = Number(file.length);
+    return {
+      id: "ia:" + doc.identifier + ":" + file.name,
+      title,
+      pageUrl,
+      downloadUrl,
+      creator,
+      license: accepted.label,
+      licenseUrl: safeHttps(licenseUrl),
+      attribution: creator || "Creator not listed",
+      mimeType,
+      source: "Internet Archive",
+      duration: Number.isFinite(duration) && duration > 0 ? duration : undefined
+    } satisfies AudioDiscoveryResult;
+  }));
+  const results = settled.flatMap(item => item.status === "fulfilled" && item.value ? [item.value] : []);
+  return {
+    results,
+    hasMore: docs.length === 12,
+    sources: results.length ? ["Internet Archive"] : [],
+    failedSources: settled.some(item => item.status === "rejected") ? ["Some Internet Archive records"] : []
+  };
+}
+
 export async function searchOpenverseAudio(
   query: string,
   category: "music" | "sound_effect",
   page = 1,
   signal?: AbortSignal
 ): Promise<AudioDiscoveryPage> {
-  const sources = await getAudioDiscoverySources(signal);
+  let sources: OpenverseSource[];\n  try {\n    sources = await getAudioDiscoverySources(signal);\n  } catch {\n    // Openverse directory unavailable: continue with an independent catalogue.\n    return searchInternetArchiveAudio(query, category, page, signal);\n  }
   const baseQuery = query.trim().slice(0, 180);
   // Search the exact phrase plus two closely related forms per catalogue. This
   // broadens discovery without depending on a single narrow search phrase.
@@ -262,6 +346,20 @@ export async function searchOpenverseAudio(
     for (const item of group.results) {
       const key = item.downloadUrl.toLowerCase();
       if (!unique.has(key)) unique.set(key, item);
+    }
+  }
+
+  // If Openverse itself is down or returns no usable tracks, switch to a
+  // genuinely independent catalogue instead of leaving the library empty.
+  if (unique.size === 0) {
+    try {
+      const backup = await searchInternetArchiveAudio(query, category, page, signal);
+      return {
+        ...backup,
+        failedSources: [...new Set([...failedSources, ...(backup.failedSources || [])])]
+      };
+    } catch {
+      failedSources.push("Internet Archive");
     }
   }
 
