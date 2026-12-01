@@ -14740,8 +14740,8 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 
 /* CapCut-style keyframe diamonds embedded in each timeline clip. */
 .editor-clip{position:relative}
-.editor-keyframe-dot{position:absolute;top:2px;z-index:5;width:13px;height:13px;display:grid;place-items:center;transform:translateX(-50%);cursor:pointer;touch-action:manipulation;outline:none}
-.editor-keyframe-dot i{width:7px;height:7px;display:block;background:#f7d66a;border:1px solid #fff4c2;border-radius:1px;transform:rotate(45deg);box-shadow:0 1px 5px #0009}
+.editor-keyframe-dot{position:absolute;top:2px;z-index:5;width:17px;height:17px;display:grid;place-items:center;transform:translateX(-50%);cursor:grab;touch-action:none;outline:none}
+.editor-keyframe-dot:active{cursor:grabbing}.editor-keyframe-dot i{width:9px;height:9px;display:block;background:#f7d66a;border:1px solid #fff4c2;border-radius:1px;transform:rotate(45deg);box-shadow:0 1px 5px #0009}
 .editor-keyframe-dot.current i{background:#fff;border-color:#fff;box-shadow:0 0 0 2px #8b6cff,0 0 9px #fff}
 .editor-keyframe-dot:focus-visible{outline:2px solid #fff;outline-offset:1px;border-radius:3px}
 
