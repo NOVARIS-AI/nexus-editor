@@ -1,6 +1,11 @@
 name: Deploy NEXUS Audio Router
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/audio/**"
+      - ".github/workflows/deploy-audio-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,6 +27,8 @@ jobs:
       ELEVENLABS_DEFAULT_VOICE_ID: ${{ secrets.ELEVENLABS_DEFAULT_VOICE_ID }}
       STABILITY_API_KEY: ${{ secrets.STABILITY_API_KEY }}
       DISBAND_KEY: ${{ secrets.DISBAND_KEY }}
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      TIKTOK_BUSINESS_ID: ${{ secrets.TIKTOK_BUSINESS_ID }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -66,7 +73,7 @@ jobs:
           set -euo pipefail
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
-            const names = ["NEXUS_AUDIO_WORKER_TOKEN","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY","ELEVENLABS_API_KEY","ELEVENLABS_DEFAULT_VOICE_ID","STABILITY_API_KEY","DISBAND_KEY"];
+            const names = ["NEXUS_AUDIO_WORKER_TOKEN","SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY","ELEVENLABS_API_KEY","ELEVENLABS_DEFAULT_VOICE_ID","STABILITY_API_KEY","DISBAND_KEY","TIKTOK_ACCESS_TOKEN","TIKTOK_BUSINESS_ID"];
             const values = Object.fromEntries(names.filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
             writeFileSync("/tmp/nexus-audio-secrets.json", JSON.stringify(values));
           '
