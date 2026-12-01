@@ -126,7 +126,8 @@ import {
   SlidersHorizontal, Sparkles, Star, Scissors, Trash2, Upload, WandSparkles, X, Copy, Magnet,
   Volume2, Crop, Type, Sticker, ImagePlus, Gauge, Share2, CheckCircle2, RotateCcw, Palette, AudioLines, GitBranch, ShieldCheck, Undo2, Redo2, Diamond, Camera, Lock, Unlock, Pencil
 } from "lucide-react";
-import type { ClipKeyframe, MediaAsset, TimelineClip, TimelineImageLayer, TimelineTextLayer, TimelineTrack } from "./types";
+import type { ClipKeyframe, ClipKeyframeProperty, MediaAsset, TimelineClip, TimelineImageLayer, TimelineTextLayer, TimelineTrack } from "./types";
+import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe } from "./editor/clip-keyframes";
 import { AudioAssetBrowser } from "./editor/AudioAssetBrowser";
 import GameStudio from "./editor/GameStudio";
 import { LiveCameraStudio } from "./editor/LiveCameraStudio";
@@ -1195,40 +1196,16 @@ export default function App() {
   }, [assets]);
   const getPreviewLayerMotion = (clip: TimelineClip) => {
     const base={zoom:clip.zoom??100,rotation:clip.rotation??0,offsetX:clip.offsetX??0,offsetY:clip.offsetY??0,opacity:clip.opacity??1};
-    const frames=[...(clip.keyframes||[])].filter(frame=>Number.isFinite(frame.time)).sort((a,b)=>a.time-b.time);
     const local=Math.max(0,playhead-clip.start);
-    let values=base;
-    if(frames.length){
-      if(local<=frames[0].time) values=frames[0];
-      else if(local>=frames[frames.length-1].time) values=frames[frames.length-1];
-      else {
-        const index=frames.findIndex(frame=>frame.time>=local),left=frames[index-1],right=frames[index];
-        const raw=Math.max(0,Math.min(1,(local-left.time)/Math.max(.0001,right.time-left.time)));
-        const p=left.easing==="ease-in"?raw*raw:left.easing==="ease-out"?1-(1-raw)*(1-raw):left.easing==="ease-in-out"?(raw<.5?2*raw*raw:1-Math.pow(-2*raw+2,2)/2):raw;
-        const mix=(a:number,b:number)=>a+(b-a)*p;
-        values={zoom:mix(left.zoom,right.zoom),rotation:mix(left.rotation,right.rotation),offsetX:mix(left.offsetX,right.offsetX),offsetY:mix(left.offsetY,right.offsetY),opacity:mix(left.opacity,right.opacity)};
-      }
-    }
+    const values=evaluateClipKeyframes(base,clip.keyframes||[],local);
     const length=clipDuration(clip),tin=clip.transitionIn?Math.max(0,Math.min(1,local/clip.transitionIn)):1,tout=clip.transitionOut?Math.max(0,Math.min(1,(length-local)/clip.transitionOut)):1;
     const progress=Math.min(tin,tout),style=clip.transitionStyle||"fade";
     return {...values,alpha:style==="fade"?progress:1,blur:style==="blur"?(1-progress)*12:0,slide:style==="slide"?(1-tin)*16-(1-tout)*16:0,zoomBoost:style==="zoom"?(0.82+0.18*tin)*(0.82+0.18*tout):1,wipe:style==="wipe"?progress:1};
   };
   const previewAnimated = useMemo(() => {
     const base = { zoom: previewClip?.zoom ?? 100, rotation: previewClip?.rotation ?? 0, offsetX: previewClip?.offsetX ?? 0, offsetY: previewClip?.offsetY ?? 0, opacity: previewClip?.opacity ?? 1 };
-    const frames = [...(previewClip?.keyframes || [])].filter(frame => Number.isFinite(frame.time)).sort((a,b)=>a.time-b.time);
-    let values = base;
-    if (frames.length && previewClip) {
-      const local = Math.max(0, playhead - previewClip.start);
-      if (local <= frames[0].time) values = frames[0];
-      else if (local >= frames[frames.length-1].time) values = frames[frames.length-1];
-      else {
-        const rightIndex = frames.findIndex(frame=>frame.time>=local), left=frames[rightIndex-1], right=frames[rightIndex];
-        const raw=Math.max(0,Math.min(1,(local-left.time)/Math.max(.0001,right.time-left.time)));
-        const p=left.easing==="ease-in"?raw*raw:left.easing==="ease-out"?1-(1-raw)*(1-raw):left.easing==="ease-in-out"?(raw<.5?2*raw*raw:1-Math.pow(-2*raw+2,2)/2):raw;
-        const mix=(a:number,b:number)=>a+(b-a)*p;
-        values={zoom:mix(left.zoom,right.zoom),rotation:mix(left.rotation,right.rotation),offsetX:mix(left.offsetX,right.offsetX),offsetY:mix(left.offsetY,right.offsetY),opacity:mix(left.opacity,right.opacity)};
-      }
-    }
+    const localForMotion = previewClip ? Math.max(0,playhead-previewClip.start) : 0;
+    const values = evaluateClipKeyframes(base,previewClip?.keyframes||[],localForMotion);
     const local = previewClip ? Math.max(0,playhead-previewClip.start) : 0;
     const length = previewClip ? clipDuration(previewClip) : 0;
     const tin = previewClip?.transitionIn ? Math.max(0,Math.min(1,local/previewClip.transitionIn)) : 1;
@@ -2291,6 +2268,27 @@ export default function App() {
     if (!selectedClip) setSelected(targetClip.id);
     applyClipChange(clips.map(clip => clip.id === targetClip.id ? { ...clip, ...patch } : clip), "Clip settings updated.");
   }
+  function setClipMotionProperty(property: ClipKeyframeProperty, value: number) {
+    const target = selectedClip || previewClip;
+    if (!target) return;
+    const localTime = Math.max(0,Math.min(clipDuration(target),playhead-target.start));
+    const current = getPreviewLayerMotion(target);
+    const values = { ...current, [property]: value };
+    const frames = upsertClipPropertyKeyframe(target.keyframes||[],values,localTime,[property]);
+    applyClipChange(clips.map(clip=>clip.id===target.id?{...clip,[property]:value,keyframes:frames}:clip),property+" keyframe updated.");
+  }
+  function toggleMotionPropertyKeyframe(property: ClipKeyframeProperty) {
+    const target = selectedClip || previewClip;
+    if (!target) return;
+    const localTime = Math.max(0,Math.min(clipDuration(target),playhead-target.start));
+    const current = getPreviewLayerMotion(target);
+    const frames = toggleClipPropertyKeyframe(target.keyframes||[],current,localTime,property);
+    applyClipChange(clips.map(clip=>clip.id===target.id?{...clip,keyframes:frames}:clip),frames.some(frame=>Math.abs(frame.time-localTime)<=.04&&frame.properties?.includes(property)?true:false)?property+" keyframe toggled.":"Keyframe updated.");
+  }
+  function hasMotionPropertyKeyframe(clip: TimelineClip, property: ClipKeyframeProperty) {
+    const localTime = Math.max(0,playhead-clip.start);
+    return (clip.keyframes||[]).some(frame=>Math.abs(frame.time-localTime)<=.04&&(!frame.properties?.length||frame.properties.includes(property)));
+  }
   function applyPreviewClipTransform(patch: Partial<TimelineClip>, clipId: string, localTime: number) {
     setClips(old => old.map(clip => {
       if (clip.id !== clipId) return clip;
@@ -2306,11 +2304,8 @@ export default function App() {
         opacity: patch.opacity ?? motion.opacity,
         easing: "ease-in-out" as const
       };
-      const frames = [...(clip.keyframes || [])];
-      const existing = frames.findIndex(frame => Math.abs(frame.time - time) <= 0.04);
-      if (existing >= 0) frames[existing] = { ...frames[existing], ...current };
-      else frames.push(current);
-      next.keyframes = frames.sort((x,y) => x.time-y.time);
+      const properties = (Object.keys(patch) as (keyof TimelineClip)[]).filter((key): key is ClipKeyframeProperty => ["zoom","rotation","offsetX","offsetY","opacity"].includes(key));
+      next.keyframes = upsertClipPropertyKeyframe(clip.keyframes||[],current,time,properties.length?properties:["offsetX","offsetY"]);
       return next;
     }));
   }
@@ -4618,7 +4613,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
 </div>}
 {activeSubtool==="volume"&&selectedClipForTools&&<div className="nexus-edit-adjustment"><label>Volume <b>{Math.round((selectedClipForTools.gain??1)*100)}%</b></label><input aria-label="Clip volume" type="range" min="0" max="2" step="0.01" value={selectedClipForTools.gain??1} onChange={event=>updateSelectedClip({gain:Number(event.target.value),muted:false})}/><button type="button" onClick={()=>updateSelectedClip({muted:!selectedClipForTools.muted})}>{selectedClipForTools.muted?"Unmute clip":"Mute clip"}</button></div>}
 {activeSubtool==="opacity"&&selectedClipForTools&&<div className="nexus-edit-adjustment"><label>Opacity <b>{Math.round((selectedClipForTools.opacity??1)*100)}%</b></label><input aria-label="Clip opacity" type="range" min="0" max="1" step=".01" value={selectedClipForTools.opacity??1} onChange={event=>updateSelectedClip({opacity:Number(event.target.value)})}/></div>}
-{activeSubtool==="transform"&&selectedClipForTools&&<div className="nexus-edit-adjustment nexus-edit-transform"><b>Transform clip</b><div className="nexus-capcut-pills"><button type="button" onClick={()=>updateSelectedClip({rotation:((selectedClipForTools.rotation??0)+90)%360})}>Rotate 90°</button><button type="button" onClick={()=>updateSelectedClip({flipHorizontal:!selectedClipForTools.flipHorizontal})}>Mirror H</button><button type="button" onClick={()=>updateSelectedClip({flipVertical:!selectedClipForTools.flipVertical})}>Mirror V</button><button type="button" onClick={()=>setStatus("Crop controls are available from the preview transform handles; drag the selected clip in the preview to reframe.")}>Crop / Reframe</button></div></div>}
+{activeSubtool==="transform"&&selectedClipForTools&&<div className="nexus-edit-adjustment nexus-edit-transform"><b>Transform clip · keyframe each property</b><small>Move the playhead, change a value or drag the preview. Only the changed property gets a keyframe.</small>{([{property:"offsetX" as const,label:"Position X",value:previewAnimated.offsetX,min:-100,max:100,step:1},{property:"offsetY" as const,label:"Position Y",value:previewAnimated.offsetY,min:-100,max:100,step:1},{property:"zoom" as const,label:"Scale",value:previewAnimated.zoom,min:10,max:300,step:1},{property:"rotation" as const,label:"Rotation",value:previewAnimated.rotation,min:-180,max:180,step:1},{property:"opacity" as const,label:"Opacity",value:previewAnimated.opacity,min:0,max:1,step:.01}]).map(item=><div className="nexus-keyframe-property-row" key={item.property}><label>{item.label}<input aria-label={item.label} type="range" min={item.min} max={item.max} step={item.step} value={item.value} onChange={e=>setClipMotionProperty(item.property,Number(e.target.value))}/><small>{item.property==="opacity"?(item.value*100).toFixed(0)+"%":item.property==="zoom"?item.value.toFixed(0)+"%":item.value.toFixed(0)}</small></label><button type="button" className={hasMotionPropertyKeyframe(selectedClipForTools,item.property)?"active":""} aria-label={"Toggle "+item.label+" keyframe"} title={"Toggle "+item.label+" keyframe at playhead"} onClick={()=>toggleMotionPropertyKeyframe(item.property)}>◇</button></div>)}<div className="nexus-capcut-pills"><button type="button" onClick={()=>updateSelectedClip({flipHorizontal:!selectedClipForTools.flipHorizontal})}>Mirror H</button><button type="button" onClick={()=>updateSelectedClip({flipVertical:!selectedClipForTools.flipVertical})}>Mirror V</button><button type="button" onClick={()=>setStatus("Use the preview gestures to reposition, scale and rotate the selected clip.")}>Preview gestures</button></div></div>}
 {activeSubtool==="retouch"&&selectedClipForTools&&<div className="nexus-edit-adjustment"><b>Quick retouch</b><small>Non-destructive starting point. Use Adjust for precise colour correction.</small><div className="nexus-capcut-pills"><button type="button" onClick={()=>updateSelectedClip({brightness:100,contrast:100,saturation:100,shadows:0,highlights:0})}>Reset retouch</button><button type="button" onClick={()=>{setActiveTool("adjust");setActiveSubtool("");}}>Fine tune</button></div></div>}
 {activeSubtool==="mask"&&selectedClipForTools&&<div className="nexus-edit-adjustment"><b>Clip mask</b><div className="nexus-capcut-pills">{[{label:"None",value:"none"},{label:"Circle",value:"circle"},{label:"Rounded",value:"rounded"},{label:"Horizontal",value:"horizontal"},{label:"Vertical",value:"vertical"},{label:"Diamond",value:"diamond"},{label:"Hexagon",value:"hexagon"},{label:"Star",value:"star"}].map(item=><button type="button" key={item.value} className={(selectedClipForTools.maskShape??"none")===item.value?"active":""} onClick={()=>updateSelectedClip({maskShape:item.value as TimelineClip["maskShape"]})}>{item.label}</button>)}</div><label>Corner radius <input type="range" min="0" max="50" value={selectedClipForTools.maskRadius??12} onChange={event=>updateSelectedClip({maskRadius:Number(event.target.value)})}/></label></div>}
 {activeSubtool==="stabilize"&&selectedClipForTools&&<div className="nexus-edit-adjustment"><b>Digital stabilisation</b><small>Analyses subject motion and adds compensating transform keyframes. Best with a clear, consistently visible subject.</small><button type="button" disabled={asset?.kind!=="video"||!asset?.objectUrl} onClick={async()=>{if(!selectedClipForTools||!asset)return;setStatus("Analysing camera movement for stabilisation…");try{const detected=await detectSubjectKeyframes(asset,selectedClipForTools,"track");if(!detected.length){setStatus("Not enough trackable motion was found. The clip was not changed.");return;}const meanX=detected.reduce((sum,frame)=>sum+frame.offsetX,0)/detected.length;const meanY=detected.reduce((sum,frame)=>sum+frame.offsetY,0)/detected.length;const stabilised=detected.map(frame=>({...frame,offsetX:Math.max(-18,Math.min(18,meanX-frame.offsetX)),offsetY:Math.max(-18,Math.min(18,meanY-frame.offsetY)),zoom:Math.max(frame.zoom,106),easing:"ease-in-out" as const}));updateSelectedClip({keyframes:stabilised});setStatus("Digital stabilisation keyframes applied. Review the result in preview.");}catch(error){setStatus(error instanceof Error?error.message:"Stabilisation analysis could not run.");}}}>Analyse & stabilise</button></div>}
