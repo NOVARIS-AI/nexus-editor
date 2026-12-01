@@ -111,7 +111,7 @@ export function discardRecoverableDraft(): void {
   } catch { /* storage may be unavailable */ }
 }
 
-export function writeRecoverableDraft(snapshot: LocalDraft): boolean {}
+export function writeRecoverableDraft(snapshot: LocalDraft): boolean {
   try {
     const serialised = JSON.stringify({ ...snapshot, version: 4 });
     // localStorage is only for the editable timeline metadata, never media blobs.
