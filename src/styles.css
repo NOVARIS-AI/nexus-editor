@@ -14777,3 +14777,9 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 .nexus-text-content-field>span{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#a6a6b5)}
 .nexus-text-content-field textarea{width:100%;min-height:58px;resize:vertical;padding:9px 10px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(5,7,14,.86);color:var(--text,#f7f7fb);font:inherit;font-size:13px;line-height:1.4;outline:none}
 .nexus-text-content-field textarea:focus{border-color:#9b87ff;box-shadow:0 0 0 2px rgba(155,135,255,.16)}
+
+.nexus-video-audio-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(15,18,28,.88)}
+.nexus-video-audio-controls>b{font-size:9px;letter-spacing:.1em;color:#c4b5fd}
+.nexus-video-audio-controls label{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;font-size:10px;color:var(--muted,#a6a6b5)}
+.nexus-video-audio-controls input{flex:1;min-width:90px;accent-color:#9b87ff}
+.nexus-video-audio-controls button{padding:6px 10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.06);color:var(--text,#fff);font-size:10px}
