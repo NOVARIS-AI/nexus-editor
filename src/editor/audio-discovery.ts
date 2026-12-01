@@ -168,12 +168,43 @@ export async function searchOpenverseAudio(
   });
 
   const settled = await Promise.allSettled(requests);
-  const good = settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+  let good = settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
   const failedSources = settled.flatMap((item, index) =>
     item.status === "rejected" ? [sources[index].display_name || sources[index].source_name] : []
   );
-  const unique = new Map<string, AudioDiscoveryResult>();
 
+  // Some Openverse providers intermittently return empty/error responses when
+  // queried individually. Retry against the aggregated catalogue before
+  // telling the creator that no audio exists for the search.
+  if (!good.some(group => group.results.length > 0)) {
+    const fallback = await Promise.allSettled(queryVariants.map(async searchTerm => {
+      const params = new URLSearchParams({
+        q: searchTerm,
+        category,
+        license_type: "commercial",
+        page: String(page),
+        page_size: "30",
+        mature: "false"
+      });
+      const response = await fetch(API + "/audio/?" + params.toString(), {
+        signal,
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error("Aggregated audio search failed");
+      const data = await response.json() as OpenverseResponse;
+      return {
+        source: "Openverse global catalogue",
+        pageCount: Number(data.page_count || 0),
+        results: (data.results || [])
+          .map(mapResult)
+          .filter((item): item is AudioDiscoveryResult => Boolean(item))
+      };
+    }));
+    const recovered = fallback.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+    if (recovered.some(group => group.results.length > 0)) good = recovered;
+  }
+
+  const unique = new Map<string, AudioDiscoveryResult>();
   for (const group of good) {
     for (const item of group.results) {
       const key = item.downloadUrl.toLowerCase();
@@ -184,7 +215,7 @@ export async function searchOpenverseAudio(
   return {
     results: [...unique.values()],
     hasMore: good.some(item => page < item.pageCount),
-    sources: good.map(item => item.source),
+    sources: good.filter(group => group.results.length > 0).map(item => item.source),
     failedSources
   };
 }
