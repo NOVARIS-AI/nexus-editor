@@ -1,0 +1,106 @@
+export type AudioDiscoveryResult = {
+  id: string;
+  title: string;
+  pageUrl: string;
+  downloadUrl: string;
+  creator: string;
+  license: string;
+  licenseUrl: string;
+  attribution: string;
+  mimeType: string;
+  source: string;
+  duration?: number;
+};
+
+export type AudioDiscoveryPage = {
+  results: AudioDiscoveryResult[];
+  hasMore: boolean;
+  sources: string[];
+  failedSources: string[];
+};
+
+type OpenverseSource = { source_name: string; display_name?: string; media_count?: number };
+type OpenverseAudio = {
+  id?: string; title?: string; foreign_landing_url?: string; url?: string;
+  creator?: string; license?: string; license_version?: string; license_url?: string;
+  attribution?: string; source?: string; filetype?: string; duration?: number;
+};
+type OpenverseResponse = { page_count?: number; results?: OpenverseAudio[] };
+const API = "https://api.openverse.org/v1";
+const ALLOWED_LICENSES = new Set(["cc0", "pdm", "by", "by-sa"]);
+let sourceCache: OpenverseSource[] | null = null;
+let sourceCacheAt = 0;
+const safeHttps = (value?: string) => {
+  try { const url = new URL(value || ""); return url.protocol === "https:" && !url.username && !url.password ? url.toString() : ""; }
+  catch { return ""; }
+};
+const clean = (value?: string) => String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#039;/g, "'").replace(/&quot;/g, '"').replace(/\\s+/g, " ").trim();
+
+export async function getAudioDiscoverySources(signal?: AbortSignal): Promise<OpenverseSource[]> {
+  if (sourceCache && Date.now() - sourceCacheAt < 30 * 60 * 1000) return sourceCache;
+  const response = await fetch(API + "/audio/stats/", { signal, headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Audio source directory is temporarily unavailable.");
+  const data = await response.json() as { results?: OpenverseSource[] };
+  const sources = (data.results || [])
+    .filter(item => item && typeof item.source_name === "string" && /^[a-z0-9_-]+$/i.test(item.source_name))
+    .sort((a, b) => Number(b.media_count || 0) - Number(a.media_count || 0))
+    .slice(0, 5);
+  if (!sources.length) throw new Error("No live audio sources are available right now.");
+  sourceCache = sources;
+  sourceCacheAt = Date.now();
+  return sources;
+}
+
+function mapResult(item: OpenverseAudio): AudioDiscoveryResult | null {
+  const downloadUrl = safeHttps(item.url);
+  const pageUrl = safeHttps(item.foreign_landing_url);
+  const license = clean(item.license).toLowerCase();
+  const filetype = clean(item.filetype).toLowerCase();
+  if (!downloadUrl || !pageUrl || !item.id || !ALLOWED_LICENSES.has(license)) return null;
+  const mimeType = filetype.includes("/") ? filetype : filetype === "mp3" ? "audio/mpeg" : filetype === "ogg" ? "audio/ogg" : filetype === "wav" ? "audio/wav" : "audio/" + (filetype || "mpeg");
+  if (!mimeType.startsWith("audio/")) return null;
+  const creator = clean(item.creator);
+  const source = clean(item.source) || "Openverse";
+  return {
+    id: String(item.id), title: clean(item.title) || "Untitled audio",
+    pageUrl, downloadUrl, creator, license: license.toUpperCase() + (item.license_version ? " " + clean(item.license_version) : ""),
+    licenseUrl: safeHttps(item.license_url), attribution: clean(item.attribution) || creator || "Creator not listed",
+    mimeType, source, duration: Number.isFinite(item.duration) ? item.duration : undefined
+  };
+}
+
+export async function searchOpenverseAudio(
+  query: string, category: "music" | "sound_effect", page = 1, signal?: AbortSignal
+): Promise<AudioDiscoveryPage> {
+  const sources = await getAudioDiscoverySources(signal);
+  const requests = sources.map(async source => {
+    const params = new URLSearchParams({
+      q: query.trim().slice(0, 180) || (category === "music" ? "background music" : "sound effect"),
+      source: source.source_name, category, license_type: "commercial",
+      page: String(page), page_size: "20", mature: "false"
+    });
+    const response = await fetch(API + "/audio/?" + params.toString(), { signal, headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(source.display_name || source.source_name);
+    const data = await response.json() as OpenverseResponse;
+    return { source: source.display_name || source.source_name, pageCount: Number(data.page_count || 0), results: (data.results || []).map(mapResult).filter((item): item is AudioDiscoveryResult => Boolean(item)) };
+  });
+  const settled = await Promise.allSettled(requests);
+  const good = settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+  const failedSources = settled.flatMap((item, index) => item.status === "rejected" ? [sources[index].display_name || sources[index].source_name] : []);
+  const unique = new Map<string, AudioDiscoveryResult>();
+  for (const group of good) for (const item of group.results) {
+    const key = item.downloadUrl.toLowerCase();
+    if (!unique.has(key)) unique.set(key, item);
+  }
+  return {
+    results: [...unique.values()],
+    hasMore: good.some(item => page < item.pageCount),
+    sources: good.map(item => item.source),
+    failedSources
+  };
+}
+
+export function resetAudioDiscoverySourceCache() {
+  sourceCache = null;
+  sourceCacheAt = 0;
+}
