@@ -57,7 +57,7 @@ describe("live multi-source audio discovery", () => {
     }));
 
     const response = await searchOpenverseAudio("afrobeats", "music", 1);
-    expect(calls).toHaveLength(19);
+    expect(calls).toHaveLength(22);
     expect(response.sources).toHaveLength(6);
     expect(response.failedSources).toEqual([]);
     expect(response.results).toHaveLength(12);
@@ -71,6 +71,36 @@ describe("live multi-source audio discovery", () => {
     expect(new Set(searchUrls.map(url => url.searchParams.get("q")))).toEqual(new Set(["afrobeats", "afrobeats instrumental", "afrobeats loop"]));
     expect(searchUrls.every(url => url.searchParams.get("license_type") === "commercial")).toBe(true);
     expect(searchUrls.every(url => url.searchParams.get("category") === "music")).toBe(true);
+    expect(searchUrls.filter(url => url.searchParams.get("excluded_source") === "wikimedia_audio")).toHaveLength(3);
+  });
+
+
+  it("always searches non-Wikimedia catalogues even when Wikimedia returns plenty of tracks", async () => {
+    const requested: URL[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      requested.push(url);
+      if (url.pathname.endsWith("/audio/stats/")) {
+        return new Response(JSON.stringify([sources[2]]), { status: 200 });
+      }
+      if (url.searchParams.has("excluded_source")) {
+        return new Response(JSON.stringify({
+          page_count: 1,
+          results: [result("freesound-track", { source: "freesound", provider: "Freesound" })]
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        page_count: 1,
+        results: Array.from({ length: 10 }, (_, index) =>
+          result("wiki-" + index, { source: "wikimedia_audio", provider: "Wikimedia" })
+        )
+      }), { status: 200 });
+    }));
+
+    const response = await searchOpenverseAudio("ambient", "music", 1);
+    expect(requested.some(url => url.searchParams.get("excluded_source") === "wikimedia_audio")).toBe(true);
+    expect(response.results.some(item => item.source === "freesound")).toBe(true);
+    expect(response.results.some(item => item.source === "wikimedia_audio")).toBe(true);
   });
 
   it("keeps successful results when one live catalogue fails", async () => {
