@@ -2296,13 +2296,14 @@ export default function App() {
       if (clip.id !== clipId) return clip;
       const next = { ...clip, ...patch };
       const time = Math.max(0, Math.min(clipDuration(clip), localTime));
+      const motion = getPreviewLayerMotion(clip);
       const current = {
         time,
-        zoom: patch.zoom ?? clip.zoom ?? 100,
-        rotation: patch.rotation ?? clip.rotation ?? 0,
-        offsetX: patch.offsetX ?? clip.offsetX ?? 0,
-        offsetY: patch.offsetY ?? clip.offsetY ?? 0,
-        opacity: patch.opacity ?? clip.opacity ?? 1,
+        zoom: patch.zoom ?? motion.zoom,
+        rotation: patch.rotation ?? motion.rotation,
+        offsetX: patch.offsetX ?? motion.offsetX,
+        offsetY: patch.offsetY ?? motion.offsetY,
+        opacity: patch.opacity ?? motion.opacity,
         easing: "ease-in-out" as const
       };
       const frames = [...(clip.keyframes || [])];
