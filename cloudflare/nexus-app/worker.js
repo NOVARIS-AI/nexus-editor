@@ -1,4 +1,5 @@
 import aiDirector from "../../api/ai-director.js";
+import audioTrends from "../../api/audio-trends.js";
 import editorMedia from "../../api/editor-media.js";
 import cloudflareAI from "../../api/cloudflare-ai.js";
 import creatorPage from "../../api/creator-page.js";
@@ -23,6 +24,7 @@ import socialUploadIntent from "../../api/social/upload-intent.js";
 import socialUploadStatus from "../../api/social/upload-status.js";
 
 const routes = new Map([
+  ["/api/audio-trends", audioTrends],
   ["/api/ai-director", aiDirector],
   ["/api/cloudflare-ai", cloudflareAI],
   ["/api/creator-page", creatorPage],
