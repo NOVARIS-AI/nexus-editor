@@ -201,7 +201,7 @@ function buildAIAssetChecklist(scenes:Array<{title:string;visual:string;searchTe
 type Page = "home" | "for-you" | "profile" | "notifications" | "saved" | "moderation" | "appeals" | "editor" | "projects" | "templates" | "ai" | "settings" | "games";
 const uid = () => crypto.randomUUID();
 type EditorHistorySnapshot = { clips: TimelineClip[]; imageLayers: TimelineImageLayer[]; textLayers: TimelineTextLayer[]; tracks: TimelineTrack[] };
-import { readRecoverableDraft, writeRecoverableDraft, type LocalDraft } from "./editor/project-recovery";
+import { readRecoverableDraft, writeRecoverableDraft, discardRecoverableDraft, type LocalDraft } from "./editor/project-recovery";
 import { restoreMediaAssets, saveMediaAsset } from "./editor/media-storage";
 const readLocalDraft = readRecoverableDraft;
 const themes = [
@@ -454,57 +454,27 @@ async function readImportedMediaDuration(file: File, kind: "video" | "audio"): P
 }
 
 export default function App() {
-  const [recoveryDraft] = useState<LocalDraft | null>(() => readLocalDraft());
-  const [page, setPage] = useState<Page>(() => {
-    try {
-      const saved = localStorage.getItem("nexus-last-page");
-      return saved && ["home","for-you","profile","notifications","saved","moderation","appeals","editor","projects","templates","ai","settings","games"].includes(saved)
-        ? saved as Page : "home";
-    } catch { return "home"; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem("nexus-last-page", page); } catch { /* storage may be unavailable */ }
-  }, [page]);
+  const [recoveryDraft, setRecoveryDraft] = useState<LocalDraft | null>(() => readLocalDraft());
+  // A previous session is offered as a recoverable draft, never opened automatically.
+  const [workspaceHasBeenOpened, setWorkspaceHasBeenOpened] = useState(false);
+  const [page, setPage] = useState<Page>("home");
   const [workspaceSetupVisible, setWorkspaceSetupVisible] = useState(() => !["complete","skipped"].includes(localStorage.getItem("nexus-workspace-setup") || ""));
   const finishWorkspaceSetup = () => { localStorage.setItem("nexus-workspace-setup", "complete"); setWorkspaceSetupVisible(false); };
   const skipWorkspaceSetup = () => { localStorage.setItem("nexus-workspace-setup", "skipped"); setWorkspaceSetupVisible(false); };
 
-  const [draftSaveStatus, setDraftSaveStatus] = useState(recoveryDraft ? "Recovered draft · re-import media" : "Autosave ready");
-  const [projectName, setProjectName] = useState(() => recoveryDraft?.projectName || "Untitled Project");
+  const [draftSaveStatus, setDraftSaveStatus] = useState("Autosave ready");
+  const [projectName, setProjectName] = useState("Untitled Project");
   const [assets, setAssets] = useState<MediaAsset[]>([]);
-  useEffect(() => {
-    const referencedIds = Array.from(new Set([
-      ...(recoveryDraft?.assetIds || []),
-      ...(recoveryDraft?.clips || []).map(clip => clip.assetId),
-      ...(recoveryDraft?.imageLayers || []).map(layer => layer.assetId)
-    ]));
-    if (!referencedIds.length) return;
-    let active = true;
-    void restoreMediaAssets(referencedIds).then(restored => {
-      if (!active || !restored.length) return;
-      setAssets(old => {
-        const existing = new Set(old.map(item => item.id));
-        return [...old, ...restored.filter(item => !existing.has(item.id))];
-      });
-      setDraftSaveStatus(restored.length === referencedIds.length
-        ? "Project and imported media restored on this device"
-        : "Project restored · some media needs to be re-imported");
-    }).catch(() => {
-      if (active) setDraftSaveStatus("Project recovered · re-import media to relink missing files");
-    });
-    return () => { active = false; };
-  }, [recoveryDraft]);
-
   const [pendingProjectAssets, setPendingProjectAssets] = useState<MediaAsset[]>([]);
-  const [clips, setClips] = useState<TimelineClip[]>(() => recoveryDraft?.clips || []);
-  const [trackMix, setTrackMix] = useState<Record<string,{volume:number;pan:number;solo:boolean;muted:boolean}>>(() => Object.fromEntries((recoveryDraft?.tracks || []).filter(track=>track.kind==="audio").map(track=>[track.id,{volume:track.volume??1,pan:track.pan??0,solo:track.solo??false,muted:track.muted??false}])));
-  const [trackStates, setTrackStates] = useState<TimelineTrack[]>(() => recoveryDraft?.tracks?.length ? recoveryDraft.tracks : defaultTracks.map(track => ({ ...track, locked: false })));
+  const [clips, setClips] = useState<TimelineClip[]>([]);
+  const [trackMix, setTrackMix] = useState<Record<string,{volume:number;pan:number;solo:boolean;muted:boolean}>>({});
+  const [trackStates, setTrackStates] = useState<TimelineTrack[]>(defaultTracks.map(track => ({ ...track, locked: false })));
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [aiVoiceoverText, setAiVoiceoverText] = useState("");
   const [extractingAudio, setExtractingAudio] = useState(false);
   const [voiceRecordingSeconds, setVoiceRecordingSeconds] = useState(0);
-  const [textLayers, setTextLayers] = useState<TimelineTextLayer[]>(() => recoveryDraft?.textLayers || []);
-  const [imageLayers, setImageLayers] = useState<TimelineImageLayer[]>(() => recoveryDraft?.imageLayers || []);
+  const [textLayers, setTextLayers] = useState<TimelineTextLayer[]>([]);
+  const [imageLayers, setImageLayers] = useState<TimelineImageLayer[]>([]);
   const [selectedImageLayer, setSelectedImageLayer] = useState<string | null>(null);
   const [selectedImageAssetId, setSelectedImageAssetId] = useState("");
   const activeTrackStates = useMemo(() => trackStates.filter(track => track.id === "video-1" || clips.some(clip => clip.trackId === track.id) || textLayers.some(layer => layer.trackId === track.id) || imageLayers.some(layer => layer.trackId === track.id)), [trackStates, clips, textLayers, imageLayers]);
@@ -513,22 +483,22 @@ export default function App() {
   const [alignmentGuides, setAlignmentGuides] = useState({x:false,y:false});
   const [undoStack, setUndoStack] = useState<EditorHistorySnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<EditorHistorySnapshot[]>([]);
-  const [selected, setSelected] = useState<string | null>(() => recoveryDraft?.selectedClipId || null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [touchDragPreview, setTouchDragPreview] = useState<{id:string;start:number}|null>(null);
   const touchClipDragMoved = useRef(false);
-  const [playhead, setPlayhead] = useState(() => recoveryDraft?.playhead || 0);
-  const [timelineZoom, setTimelineZoom] = useState(() => Math.max(18, Math.min(42, recoveryDraft?.timelineZoom || 36)));
+  const [playhead, setPlayhead] = useState(0);
+  const [timelineZoom, setTimelineZoom] = useState(36);
   const [timelineViewportWidth, setTimelineViewportWidth] = useState(0);
   const [timelineSnapEnabled, setTimelineSnapEnabled] = useState(true);
   const [precisionTrim, setPrecisionTrim] = useState<{clipId:string;startOffset:number;endOffset:number}|null>(null);
   // Always reopen the editor with its timeline visible; collapsing is a temporary view choice.
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
-  const [previewRatio, setPreviewRatio] = useState(() => recoveryDraft?.previewRatio || 64);
+  const [previewRatio, setPreviewRatio] = useState(64);
   const previewResizeDrag = useRef<{ startY: number; startRatio: number; pointerId: number } | null>(null);
   const [toolPanelOpen, setToolPanelOpen] = useState(false);
   const [status, setStatus] = useState("Your creative space is ready");
   const [editorTool, setEditorTool] = useState("Media");
-  const [editorView, setEditorView] = useState(() => recoveryDraft?.editorView || "workspace");
+  const [editorView, setEditorView] = useState("dashboard");
   const [activeTool, setActiveTool] = useState("closed");
   const [activeSubtool, setActiveSubtool] = useState("select");
   const [textStyleSubtab, setTextStyleSubtab] = useState("Text");
@@ -579,7 +549,7 @@ export default function App() {
   const [favouriteMediaIds, setFavouriteMediaIds] = useState<string[]>([]);
   const [muteClip, setMuteClip] = useState(false);
   const [clipGain, setClipGain] = useState(1);
-  const [aspectRatio, setAspectRatio] = useState(() => recoveryDraft?.aspectRatio || "16:9");
+  const [aspectRatio, setAspectRatio] = useState("16:9");
   const [exportQuality, setExportQuality] = useState("1080p");
   const [exportFps, setExportFps] = useState("30 FPS");
   const [exportPreset, setExportPreset] = useState("TikTok / Reels / Shorts");
@@ -1024,6 +994,7 @@ export default function App() {
     setAiAssetChecklist(buildAIAssetChecklist(scenes, assets));
   }, [aiPlan, activeProductionRun?.id]);
   useEffect(() => {
+    if (!workspaceHasBeenOpened) return;
     const persistSnapshot = () => {
       const snapshot: LocalDraft = {
         version: 4, projectName, clips, textLayers, imageLayers,
@@ -1049,7 +1020,7 @@ export default function App() {
       window.removeEventListener("pagehide", saveBeforeExit);
       document.removeEventListener("visibilitychange", saveWhenHidden);
     };
-  }, [projectName, clips, textLayers, imageLayers, trackStates, trackMix, aspectRatio, assets, playhead, timelineZoom, previewRatio, timelineCollapsed, editorView, selected]);
+  }, [workspaceHasBeenOpened, projectName, clips, textLayers, imageLayers, trackStates, trackMix, aspectRatio, assets, playhead, timelineZoom, previewRatio, timelineCollapsed, editorView, selected]);
   useEffect(() => {
     const pending = generationJobs.filter(job => !job.id.startsWith("unavailable-") && (job.state === "queued" || job.state === "running"));
     if (!pending.length) return;
@@ -4077,6 +4048,48 @@ export default function App() {
       respond((error instanceof Error ? error.message + " " : "") + "I can still apply supported edits such as splitting or deleting a selected clip, changing speed or volume, adding timed text, changing the canvas ratio, and creating original sound effects. Tell me what you want to achieve and I’ll suggest the best available route.");
     }
   }
+  async function restoreRecoveredDraft() {
+    if (!recoveryDraft) return;
+    assets.forEach(item => { if (item.objectUrl) URL.revokeObjectURL(item.objectUrl); });
+    setAssets([]);
+    const referencedIds = Array.from(new Set([
+      ...(recoveryDraft.assetIds || []),
+      ...recoveryDraft.clips.map(clip => clip.assetId),
+      ...recoveryDraft.imageLayers.map(layer => layer.assetId)
+    ]));
+    try {
+      const restored = referencedIds.length ? await restoreMediaAssets(referencedIds) : [];
+      setAssets(restored);
+      setProjectName(recoveryDraft.projectName);
+      setClips(recoveryDraft.clips);
+      setTextLayers(recoveryDraft.textLayers);
+      setImageLayers(recoveryDraft.imageLayers);
+      setTrackStates(recoveryDraft.tracks.length ? recoveryDraft.tracks : defaultTracks.map(track => ({ ...track, locked: false })));
+      setTrackMix(Object.fromEntries(recoveryDraft.tracks.filter(track=>track.kind==="audio").map(track=>[track.id,{volume:track.volume??1,pan:track.pan??0,solo:track.solo??false,muted:track.muted??false}])));
+      setPlayhead(recoveryDraft.playhead || 0);
+      setTimelineZoom(Math.max(18, Math.min(42, recoveryDraft.timelineZoom || 36)));
+      setPreviewRatio(recoveryDraft.previewRatio || 64);
+      setAspectRatio(recoveryDraft.aspectRatio || "16:9");
+      setSelected(recoveryDraft.selectedClipId || null);
+      setSelectedTextLayer(null);
+      setSelectedImageLayer(null);
+      setPage("editor");
+      setEditorView("workspace");
+      setWorkspaceHasBeenOpened(true);
+      setDraftSaveStatus(restored.length === referencedIds.length
+        ? "Recovered draft opened · all available media relinked"
+        : "Recovered draft opened · re-import any missing media");
+      setStatus("Recovered draft opened. Check the timeline and relink any missing media.");
+      setRecoveryDraft(null);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not restore this draft.");
+    }
+  }
+  function discardRecoveryDraft() {
+    discardRecoverableDraft();
+    setRecoveryDraft(null);
+    setDraftSaveStatus("Recovery draft discarded");
+  }
   async function openProject(file?: File) {
     if (!file) return;
     try {
@@ -4089,12 +4102,15 @@ export default function App() {
       setTrackStates(p.tracks?.length ? p.tracks : defaultTracks);
       setTrackMix(Object.fromEntries((p.tracks||[]).filter(track=>track.kind==="audio").map(track=>[track.id,{volume:track.volume??1,pan:track.pan??0,solo:track.solo??false,muted:track.muted??false}])));
       setStatus(p.assets.length ? "Project opened · re-import the original media files to relink them automatically by filename and media type" : "Project opened · no external media files are required");
+      setWorkspaceHasBeenOpened(true);
       setPage("editor"); setEditorView("workspace");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not open this project file");
     }
   }
   function startNewProject() {
+    setWorkspaceHasBeenOpened(true);
+    setRecoveryDraft(null);
     assets.forEach(item => { if (item.objectUrl) URL.revokeObjectURL(item.objectUrl); });
     setProjectName("Untitled Project"); setAssets([]); setPendingProjectAssets([]);
     setClips([]); setTextLayers([]); setImageLayers([]); setSelected(null);
@@ -4119,6 +4135,8 @@ export default function App() {
     setStatus("“" + template.name + "” applied: editable title, subtitle and footer layers added. Import your footage or photos, then replace the placeholder text.");
   }
   function startTemplateProject(template: typeof CREATIVE_TEMPLATES[number]) {
+    setWorkspaceHasBeenOpened(true);
+    setRecoveryDraft(null);
     const duration = template.seconds;
     const layers: TimelineTextLayer[] = [
       { id: uid(), trackId: "text-1", start: 0, duration, text: template.title, color: "#ffffff", fontSize: 58, fontFamily: "Arial", x: 50, y: 34, align: "center", shadow: true, animation: "pop", backgroundColor: "transparent", padding: 8 },
@@ -4342,6 +4360,7 @@ export default function App() {
       {page === "home" && <section className="page-content">
         <div className="welcome-line"><div><div className="eyebrow">YOUR CREATIVE WORKSPACE</div><h1>Welcome back, Creator <span>✦</span></h1><p>Ready to turn your next idea into something incredible?</p></div><button className="outline-button" onClick={() => projectInput.current?.click()}><FolderOpen size={16}/> Open project</button></div>
         <div className="hero-banner"><div className="hero-copy"><span className="hero-tag"><Sparkles size={13}/> THE CREATIVE PLAYGROUND</span><h2>Edit smarter.<br/>Create <em>bigger.</em></h2><p>Everything you need to bring your vision to life, in one place.</p><button className="gradient-button" onClick={() => setPage("ai")}>Open AI Studio <ArrowDownToLine size={16}/></button></div><div className="hero-art"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-clapper"><div/><span>▶</span></div><div className="hero-glow"/></div></div>
+        {recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">UNFINISHED WORK · SAVED LOCALLY</span><h2>{recoveryDraft.projectName || "Recovered draft"}</h2><p>Your previous editing session is available. It will only open when you choose to continue.</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Continue draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard draft</button></div></div>}
         <div className="quick-grid">
           <button className="quick-card" onClick={startNewProject}><span className="quick-icon purple"><Plus/></span><b>New project</b><small>Start from scratch</small></button>
           <button className="quick-card" onClick={() => setPage("templates")}><span className="quick-icon cyan"><Grid2X2/></span><b>Explore templates</b><small>Find your style</small></button>
@@ -4819,7 +4838,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
 
       </section>}
 
-      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>All your creative work, in one place.</p></div><button className="gradient-button" onClick={() => { setProjectName("Untitled Project"); setClips([]); setAssets([]); setPage("editor"); setEditorView("workspace"); }}><Plus size={16}/> New project</button></div><div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { setProjectName(name); setPage("editor"); setEditorView("workspace"); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
+      {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { setProjectName(name); setPage("editor"); setEditorView("workspace"); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
 
       {page === "games" && <GameStudio />}
 
