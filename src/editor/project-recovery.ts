@@ -129,3 +129,34 @@ export function writeRecoverableDraft(snapshot: LocalDraft): boolean {
     return false;
   }
 }
+
+
+const SAVED_PROJECTS_KEY = "nexus-editor-saved-projects-v1";
+export function readSavedProjectDrafts(): LocalDraft[] {
+  try {
+    const raw = localStorage.getItem(SAVED_PROJECTS_KEY);
+    if (!raw) return [];
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    return value.map(item => parseLocalDraft(JSON.stringify(item))).filter((item): item is LocalDraft => !!item)
+      .sort((a, b) => b.savedAt - a.savedAt).slice(0, 30);
+  } catch { return []; }
+}
+export function saveProjectDraftToLibrary(snapshot: LocalDraft): boolean {
+  try {
+    const current = readSavedProjectDrafts();
+    const next = [snapshot, ...current.filter(item =>
+      !(item.projectName === snapshot.projectName && item.savedAt === snapshot.savedAt)
+    )].slice(0, 30);
+    const serialised = JSON.stringify(next);
+    if (serialised.length > 8_000_000) return false;
+    localStorage.setItem(SAVED_PROJECTS_KEY, serialised);
+    return true;
+  } catch { return false; }
+}
+export function removeSavedProjectDraft(snapshot: LocalDraft): void {
+  try {
+    const next = readSavedProjectDrafts().filter(item => item.savedAt !== snapshot.savedAt || item.projectName !== snapshot.projectName);
+    localStorage.setItem(SAVED_PROJECTS_KEY, JSON.stringify(next));
+  } catch { /* storage may be unavailable */ }
+}
