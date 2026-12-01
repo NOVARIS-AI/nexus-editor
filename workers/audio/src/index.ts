@@ -139,12 +139,14 @@ async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
     requests.push((async()=>{
       const params=new URLSearchParams({business_id:env.TIKTOK_BUSINESS_ID,genre:"ALL",country_code:country,date_range:"7DAY"});
       const data=await fetchTrendJson("https://business-api.tiktok.com/open_api/v1.3/discovery/cml/trending_list/?"+params.toString(),{"Access-Token":env.TIKTOK_ACCESS_TOKEN});
+      if(data?.code!==undefined&&Number(data.code)!==0) throw new Error("TikTok Discovery API returned code "+data.code+": "+String(data.message||"request failed"));
       const items=Array.isArray(data?.data?.list)?data.data.list:[];
       const tracks=items.flatMap((item:any,index:number)=>{
-        const title=String(item?.name||item?.music_name||item?.title||"").trim();
+        const title=String(item?.commercial_music_name||item?.name||item?.music_name||item?.title||"").trim();
         const artist=String(item?.artist||item?.artist_name||"").trim();
         if(!title||!artist)return [];
-        return [{title,artist,rank:Number(item.rank_position||index+1),url:"https://ads.tiktok.com/business/creativecenter/music/pc/en"}];
+        const rank=Number(item?.rank_position||index+1);
+        return [{title,artist,rank:Number.isFinite(rank)&&rank>0?rank:index+1,url:"https://ads.tiktok.com/business/creativecenter/music/pc/en"}];
       });
       if(tracks.length)providers.push({name:"TikTok Commercial Music Library",tracks});
     })());
