@@ -19,6 +19,10 @@ export function AuthGate({ children }: Props) {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [deletionOpen, setDeletionOpen] = useState(false);
+  const [deletionConfirmation, setDeletionConfirmation] = useState("");
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionMessage, setDeletionMessage] = useState("");
 
   useEffect(() => {
     if (!supabase) { setReady(true); return; }
@@ -100,7 +104,46 @@ export function AuthGate({ children }: Props) {
     setMessage("");
   };
   if (!ready) return <div className="nexus-auth-loading"><div className="nexus-auth-mark">N</div><span>Preparing your creative space…</span></div>;
-  if (signedIn) return <NexusAuthContext.Provider value={{signedIn,guest:false}}>{children}<button className="nexus-auth-access" onClick={signOut}>Sign out</button></NexusAuthContext.Provider>;
+  const submitDeletionRequest = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase || deletionConfirmation !== "DELETE") return;
+    setDeletionBusy(true); setDeletionMessage("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Your session expired. Sign in again and retry.");
+      const response = await fetch("/api/account/deletion-request", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation: deletionConfirmation })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "The request could not be submitted.");
+      setDeletionMessage(payload.alreadyPending
+        ? "A deletion request is already pending for this account."
+        : "Your deletion request has been securely recorded. Your account remains active until the operator completes the request.");
+      setDeletionConfirmation("");
+    } catch (error) {
+      setDeletionMessage(error instanceof Error ? error.message : "The deletion request could not be submitted.");
+    } finally { setDeletionBusy(false); }
+  };
+  if (signedIn) return <NexusAuthContext.Provider value={{signedIn,guest:false}}>{children}
+    <button className="nexus-auth-access" onClick={signOut}>Sign out</button>
+    <button className="nexus-auth-delete-access" onClick={() => { setDeletionOpen(true); setDeletionMessage(""); }}>Account deletion</button>
+    {deletionOpen && <div className="nexus-delete-overlay" role="presentation"><section className="nexus-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="nexus-delete-title">
+      <button className="nexus-delete-close" type="button" onClick={() => setDeletionOpen(false)} aria-label="Close">×</button>
+      <span className="nexus-delete-eyebrow">PRIVACY CONTROL</span><h2 id="nexus-delete-title">Request account deletion</h2>
+      <p>This submits a secure request to the NEXUS operator. Your account is not deleted immediately; the operator must verify and process the request. TikTok posts already published are not deleted by this request.</p>
+      <form onSubmit={submitDeletionRequest}>
+        <label htmlFor="nexus-delete-confirm">Type DELETE to confirm</label>
+        <input id="nexus-delete-confirm" value={deletionConfirmation} onChange={event => setDeletionConfirmation(event.target.value)} autoComplete="off" required />
+        <button className="nexus-delete-submit" type="submit" disabled={deletionBusy || deletionConfirmation !== "DELETE"}>{deletionBusy ? "Submitting…" : "Submit deletion request"}</button>
+      </form>
+      {deletionMessage && <p className="nexus-delete-message" role="status">{deletionMessage}</p>}
+      <button className="nexus-delete-cancel" type="button" onClick={() => setDeletionOpen(false)}>Close</button>
+      <a href="/data-deletion/">Read the data deletion policy</a>
+    </section></div>}
+  </NexusAuthContext.Provider>;
   if (guest) return <NexusAuthContext.Provider value={{signedIn:false,guest:true}}>{children}<button className="nexus-auth-access" onClick={returnToAccount}>Sign in / Create account</button></NexusAuthContext.Provider>;
 
   const configured = isSupabaseConfigured;
