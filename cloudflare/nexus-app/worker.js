@@ -22,6 +22,7 @@ import moderationSubmitAppeal from "../../api/moderation/submit-appeal.js";
 import socialPlaybackToken from "../../api/social/playback-token.js";
 import socialUploadIntent from "../../api/social/upload-intent.js";
 import socialUploadStatus from "../../api/social/upload-status.js";
+import tiktokApi from "../../api/tiktok/index.js";
 
 const routes = new Map([
   ["/api/audio-trends", audioTrends],
@@ -123,6 +124,7 @@ export default {
     const pathname = url.pathname.split("/").filter(Boolean).length ? "/" + url.pathname.split("/").filter(Boolean).join("/") : "/";
     let handler = routes.get(pathname);
     let overrides = {};
+    if (pathname.startsWith("/api/tiktok/")) handler = tiktokApi;
 
     if (pathname === "/sitemap.xml") handler = sitemap;
     if (pathname.startsWith("/api/editor-media")) return editorMedia(request, env);
