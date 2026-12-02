@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/privacy-policy/</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/terms-of-service/</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/data-deletion/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://nexus-studio-app.schoolershubit5.workers.dev/support/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+</urlset>
