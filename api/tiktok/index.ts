@@ -269,8 +269,8 @@ export default async function handler(req: any, res: any) {
       const videoSize = Number(body.videoSize);
       if (!Number.isSafeInteger(videoSize) || videoSize <= 0 || videoSize > MAX_VIDEO_BYTES) return sendJson(res, 413, { error: "TikTok uploads must be between 1 byte and 500 MB." });
       const title = String(body.caption || "").slice(0, 2200);
-      const chunkSize = Math.min(CHUNK_BYTES, videoSize);
-      const totalChunkCount = Math.ceil(videoSize / chunkSize);
+      const chunkSize = videoSize <= CHUNK_BYTES ? videoSize : CHUNK_BYTES;
+      const totalChunkCount = videoSize <= CHUNK_BYTES ? 1 : Math.floor(videoSize / chunkSize);
       const source_info = { source: "FILE_UPLOAD", video_size: videoSize, chunk_size: chunkSize, total_chunk_count: totalChunkCount };
       let endpoint = "/v2/post/publish/inbox/video/init/";
       let payload: any = { source_info };
