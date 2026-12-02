@@ -157,10 +157,11 @@ export default async function handler(req: any, res: any) {
       const code = String(query.code || "");
       if (!state || !code) return redirect(res, callbackReturn("invalid"));
       const stateHash = await sha256(state);
-      const states = await supabaseRest("tiktok_oauth_states?select=user_id,state_hash&state_hash=eq." + encodeURIComponent(stateHash) + "&expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&limit=1");
-      const pending = states?.[0];
+      const consumed = await supabaseRest("tiktok_oauth_states?select=user_id&state_hash=eq." + encodeURIComponent(stateHash) + "&expires_at=gt." + encodeURIComponent(new Date().toISOString()), {
+        method: "DELETE", headers: { Prefer: "return=representation" }
+      });
+      const pending = consumed?.[0];
       if (!pending) return redirect(res, callbackReturn("expired"));
-      await supabaseRest("tiktok_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE" });
       const tokens = await exchangeToken(new URLSearchParams({
         client_key: c.clientKey, client_secret: c.clientSecret, code,
         grant_type: "authorization_code", redirect_uri: c.redirectUri
