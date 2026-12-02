@@ -1,64 +1,65 @@
 # NEXUS EDITOR — TikTok app review readiness
 
-Status: preparation guide only. Do not submit an app-review recording until the CML flow is implemented in the visible NEXUS UI and tested end to end.
+Status: integration scope selected; implementation and TikTok approval are still pending. Do not submit an app-review recording until the real end-to-end flows are implemented and tested.
 
 ## Registration details
 
 - App name: NEXUS EDITOR
 - Category: Photo & Video, if TikTok offers it; otherwise Others
 - Description (under 120 characters): Video editor for creating, editing and exporting videos with timelines, effects, text and audio tools.
-- Platform: Web only for this review, unless a separate Android integration is actually being demonstrated.
+- Platform: Web for Login Kit / Content Posting API / Display API. Add Android only when Share Kit is integrated and demonstrated in the native Capacitor app.
 - Web/Desktop URL: https://nexus-studio-app.schoolershubit5.workers.dev
+- Register the exact HTTPS OAuth redirect URI implemented by the Cloudflare Worker. Do not invent a callback URL.
 
-Use the same exact hostname in the recording. The Cloudflare app URL above is declared as the canonical URL in index.html and the app's Wrangler deployment configuration.
+## Selected integration scope
 
-## Product and scope selection
+The user selected all eligible creator integrations and both publishing modes. The complete technical plan is in [TIKTOK-INTEGRATION-IMPLEMENTATION-PLAN.md](TIKTOK-INTEGRATION-IMPLEMENTATION-PLAN.md).
 
-The only intended TikTok permission for CML discovery is:
+Expected products and least-privilege scopes:
+- Login Kit: `user.info.basic`
+- Display API: `user.info.basic`, `video.list`
+- Content Posting API Direct Post: `video.publish`
+- Content Posting API Upload-to-Inbox: `video.upload`
+- Android Share Kit: product approval and native SDK configuration; no extra OAuth scope assumed.
+- TikTok Embed Player / oEmbed: public embeds; no creator OAuth scope.
+- Commercial Music Library: separate TikTok Business API access and business-side credentials; not part of creator Login Kit OAuth.
 
-- discovery.cml.read — read popular tracks from TikTok's Commercial Music Library, including track details and audio previews, so users can choose music for their TikTok posts.
+Do not request `user.info.profile`, `user.info.stats`, `video.manage`, Research API or Commercial Content API unless a separate approved requirement is added.
 
-Do not add Login Kit, Share Kit, Display API, Content Posting API, video.publish, video.upload, user.info.*, or unrelated scopes for this CML-only feature. Add a product only if TikTok's portal explicitly requires one for the selected CML permission and the product is genuinely implemented.
+## Current repository status
 
-Official scope reference: https://developers.tiktok.com/docs/en/tiktok-api-scopes
+NEXUS has a Cloudflare Worker entry point, Supabase user authentication, a secure NEXUS Community video upload pipeline, and an audio-worker trend collector that can use optional TikTok CML signals. The existing community publishing flow is not TikTok publishing. Do not describe it as such.
 
-## What is implemented in the repository today
+No complete TikTok OAuth connection, creator profile/videos, Direct Post, TikTok Inbox draft upload, Android Share Kit or user-facing embed workflow is confirmed implemented yet. The app must not show simulated TikTok connection or publish success.
 
-The NEXUS audio Worker has optional TikTok credentials (TIKTOK_ACCESS_TOKEN and TIKTOK_BUSINESS_ID). When configured, its background trend collector reads CML track metadata and uses the results as discovery/search signals alongside Apple Music and Deezer. This is not yet proof of a complete user-facing CML integration.
+## Important TikTok publishing constraints
 
-The current integration must not be described as downloading full CML tracks or granting general rights to use CML music in NEXUS exports. CML previews and music permissions are for choosing music for TikTok posts; they do not grant NEXUS a blanket licence to redistribute or export those tracks.
+- Direct Post requires querying creator information before rendering the final posting controls.
+- Direct Post uses `video.publish`; Inbox draft upload uses `video.upload`.
+- Draft upload requires the user to open TikTok and finish the flow there.
+- Unaudited Content Posting API clients are restricted to private-only viewing. Public publishing must remain disabled until TikTok's required audit is passed.
+- CML music discovery is not a general NEXUS export licence.
 
-## Demo recording required before review
+## Required server-side secrets
 
-Use TikTok's sandbox if this is the first app approval. Record the actual NEXUS website on the exact domain above and show the complete, working interaction:
+- `TIKTOK_CLIENT_KEY`
+- `TIKTOK_CLIENT_SECRET`
+- `TIKTOK_REDIRECT_URI`
+- `TIKTOK_TOKEN_ENCRYPTION_KEY` (dedicated 256-bit key)
+- Existing trusted Supabase server configuration
 
-1. Open the NEXUS Editor website.
-2. Open the Audio Library.
-3. Show the TikTok authorization/consent flow for the CML permission.
-4. Show real CML popular tracks returned for the selected region.
-5. Open a track and play its official preview.
-6. Show the user choosing the track for a TikTok post, without implying that NEXUS can download or export the full CML recording.
-7. Show clear attribution/source labeling and any relevant limitation text.
+Never put credentials in browser code, screenshots, demo recordings, Git commits or chat. See the implementation plan for token encryption, state handling, routes, tests and rollout gates.
 
-Do not fabricate API results, simulate a successful OAuth flow, or record placeholder UI as if it were live. If any of these steps is not implemented, finish the integration first and only then record the demo. Keep the recording under TikTok's 50 MB per-file limit and use an accepted MP4 or MOV format.
+## Legal and account-owner requirements
 
-## Website legal pages — owner action required
+A responsible adult/legal app owner must control the TikTok developer account, accept platform terms, confirm the legal operator and contact details, review Terms of Service and Privacy Policy, and complete app review. Do not invent legal operator details, publish placeholder legal pages as final, or bypass platform age/identity requirements.
 
-The repository does not currently contain public Terms of Service or Privacy Policy pages. Do not enter guessed URLs or publish generic policies as if they were approved legal documents.
+## Official documentation
 
-Before publishing these pages, the responsible adult/legal app owner must confirm:
-- the legal operator's correct name and contact address/email;
-- which account, profile, project, media, analytics and device data NEXUS actually collects;
-- which services process data (including Supabase, Cloudflare, TikTok and any enabled audio/AI providers);
-- retention/deletion periods, user rights, security contact and age eligibility;
-- applicable countries and governing law.
-
-A responsible adult owner should review and approve the legal text and the TikTok developer terms before submission. Do not expose API keys, access tokens, client secrets or other credentials in a demo video, screenshots, browser code or repository.
-
-## Required secrets (server-side only)
-
-The existing Worker expects:
-- TIKTOK_ACCESS_TOKEN
-- TIKTOK_BUSINESS_ID (the authorised TikTok account's open_id, not an arbitrary numeric advertiser ID)
-
-Store these only as encrypted GitHub Actions / Cloudflare Worker secrets. Never paste them into chat or commit them. Confirm the exact token grant and refresh lifecycle against the current TikTok documentation before production use.
+- https://developers.tiktok.com/docs/en/login-kit-overview
+- https://developers.tiktok.com/docs/en/tiktok-api-scopes
+- https://developers.tiktok.com/doc/display-api-get-started
+- https://developers.tiktok.com/docs/en/content-posting-api-get-started
+- https://developers.tiktok.com/docs/en/content-posting-api-get-started-upload-content
+- https://developers.tiktok.com/docs/en/share-kit-android-quickstart-v2
+- https://developers.tiktok.com/docs/en/embed-videos
