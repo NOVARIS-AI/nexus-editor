@@ -92,6 +92,32 @@ describe("NEXUS Cloudflare audio router",()=>{
     expect(tiktokCall).toContain("date_range=7DAY");
   });
 
+
+  it("reports missing TikTok CML permission without hiding other chart providers",async()=>{
+    vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL)=>{
+      const url=String(input);
+      if(url.includes("rss.applemarketingtools.com"))return new Response(JSON.stringify({feed:{results:[{name:"Apple Song",artistName:"Apple Artist"}]}}),{status:200});
+      if(url.includes("api.deezer.com/chart/0/tracks"))return new Response(JSON.stringify({data:[]}),{status:200});
+      if(url.includes("/discovery/cml/trending_list/"))return new Response(JSON.stringify({code:40001,message:"Permission denied: discovery.cml.read"}),{status:200});
+      return new Response("unexpected",{status:500});
+    }));
+    const env=environment({TIKTOK_ACCESS_TOKEN:"tiktok-access",TIKTOK_BUSINESS_ID:"tiktok-open-id"});
+    const response=await audioWorker.fetch(new Request("https://audio.example/trends?region=NG",{headers:{"Authorization":"Bearer worker-secret"}}),env,context() as any);
+    expect(response.status).toBe(200);
+    const payload=await response.json() as any;
+    expect(payload.providers).toContain("Apple Music Charts");
+    expect(payload.providers).not.toContain("TikTok Commercial Music Library");
+    expect(payload.warnings.some((warning:string)=>warning.includes("discovery.cml.read"))).toBe(true);
+  });
+
+  it("shows whether the TikTok CML connection is configured without exposing credentials",async()=>{
+    const env=environment({TIKTOK_ACCESS_TOKEN:"never-return-this-token",TIKTOK_BUSINESS_ID:"account-id"});
+    const response=await audioWorker.fetch(new Request("https://audio.example/health"),env,context() as any);
+    const payload=await response.json() as any;
+    expect(payload.tiktokCml).toMatchObject({configured:true,requiredScope:"discovery.cml.read"});
+    expect(JSON.stringify(payload)).not.toContain("never-return-this-token");
+  });
+
   it("polls Stable Audio async jobs and stores private Supabase Storage output",async()=>{
     const storage=new MemoryStorage();
     const fakeFetch=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
