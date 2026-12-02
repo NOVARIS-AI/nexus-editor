@@ -18,6 +18,10 @@ This Worker is deployed separately from the main NEXUS app. The repository inclu
    - `ELEVENLABS_DEFAULT_VOICE_ID`
    - `STABILITY_API_KEY`
    - `DISBAND_KEY`
+   - `TIKTOK_ACCESS_TOKEN` — TikTok account access token authorised for `discovery.cml.read`.
+   - `TIKTOK_BUSINESS_ID` — the account `open_id` associated with that token.
+
+For TikTok CML trend signals, the app owner must request the `discovery.cml.read` permission in the TikTok developer app and complete the account authorisation. Add the two TikTok values above as GitHub Actions secrets; the existing deployment workflow uploads them to Cloudflare as encrypted Worker secrets. If either is missing, the rest of audio discovery continues without TikTok. The `/health` response reports only whether the pair is configured, never the credentials. A configured pair is not proof of permission: `/trends` reports an explicit warning if TikTok rejects the request.
 
 The audio Worker creates the private Supabase Storage bucket `nexus-audio-outputs` automatically on the first successful upload. The bucket name is configurable through the Worker variable `SUPABASE_AUDIO_BUCKET`. No Cloudflare R2 bucket or R2 binding is required.
 
