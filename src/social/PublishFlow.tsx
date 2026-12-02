@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Image, Lock, Globe2, Users, X, UploadCloud, ShieldCheck, Video, FileVideo, LoaderCircle, RefreshCw, Film } from "lucide-react";
 import "./publish-flow.css";
 import { uploadVideoDraft, checkVideoDraftStatus, type VideoUploadDraftResult } from "./video-upload";
+import { TikTokPublishPanel } from "./TikTokPublishPanel";
 
 type Props = { projectName:string; onClose:()=>void; onRenderVideo:()=>Promise<File|null> };
 type Visibility = "public"|"followers"|"private";
 
 export function PublishFlow({projectName,onClose,onRenderVideo}:Props) {
   const [step,setStep]=useState(0);
+  const [destination,setDestination]=useState<"community"|"tiktok">("community");
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")onClose();};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[onClose]);
   const [caption,setCaption]=useState("");
   const [visibility,setVisibility]=useState<Visibility>("public");
@@ -69,9 +71,11 @@ export function PublishFlow({projectName,onClose,onRenderVideo}:Props) {
     finally { setUploadBusy(false);setUploadStage(""); }
   };
 
+  if(destination==="tiktok") return <TikTokPublishPanel projectName={projectName} onClose={onClose} onBack={()=>setDestination("community")} onRenderVideo={onRenderVideo}/>;
+
   return <div className="nexus-publish-overlay" role="dialog" aria-modal="true" aria-label="Publish to NEXUS" onClick={uploadBusy||renderBusy?undefined:onClose}>
     <section className="nexus-publish-modal" onClick={event=>event.stopPropagation()}>
-      <header className="nexus-publish-head"><button onClick={onClose} aria-label="Close publish flow" disabled={uploadBusy||renderBusy}><X size={19}/></button><div><span>STUDIO → COMMUNITY</span><h2>Publish your creation</h2><small>{projectName}</small></div><span className="nexus-publish-draft">DRAFT</span></header>
+      <header className="nexus-publish-head"><button onClick={onClose} aria-label="Close publish flow" disabled={uploadBusy||renderBusy}><X size={19}/></button><div><span>STUDIO → COMMUNITY</span><h2>Publish your creation</h2><small>{projectName}</small></div><div className="nexus-publish-destinations"><button className="selected" type="button" onClick={()=>setDestination("community")}>NEXUS Community</button><button type="button" onClick={()=>setDestination("tiktok")}>TikTok</button></div><span className="nexus-publish-draft">DRAFT</span></header>
       <div className="nexus-publish-steps">{["Video & details","Audience","Review"].map((name,index)=><div className={step===index?"active":step>index?"done":""} key={name}><i>{step>index?<Check size={12}/>:index+1}</i><span>{name}</span></div>)}</div>
       {step===0&&<div className="nexus-publish-body">
         <div className="nexus-publish-cover"><div><Image size={26}/><b>Video for your post</b><small>Choose an exported MP4, WebM or QuickTime video. Maximum 200 MB for this upload route.</small></div></div>
