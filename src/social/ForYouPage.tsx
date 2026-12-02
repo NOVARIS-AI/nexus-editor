@@ -9,6 +9,7 @@ import { useNexusAuth } from "../lib/AuthGate";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { createPostComment, loadCommunityFeed, loadCommunityPlaybackUrl, loadMyFollowedCreators, loadMyPostInteractions, loadPostComments, loadMyCreatorTopics, loadCreatorProfile, loadPulseInterestWeights, loadPulsePreferences, reportCommunityPost, blockCommunityCreator, saveMyCreatorTopics, savePulsePreferences, toggleCreatorFollow, togglePostLike, togglePostSave, type CommunityPost, type CreatorProfile } from "./social-service";
 import { inferPostCategory, rankNexusFeed } from "./nexus-pulse-algorithm";
+import { TikTokHub } from "./TikTokHub";
 
 type FeedPost = {
   id: string; creator: string; handle: string; initials: string; caption: string;
@@ -104,6 +105,7 @@ export function ForYouPage({ onOpenStudio, onOpenTemplates, onOpenSaved, onRequi
 
   useEffect(() => {
     let active = true;
+    if (activeTab === "TikTok") { setFeedLoading(false); return; }
     if (!isSupabaseConfigured) { setLivePosts([]); return; }
     setFeedLoading(true); setServiceError("");
     loadCommunityFeed(activeTab === "Following" ? "following" : "public")
@@ -270,10 +272,11 @@ export function ForYouPage({ onOpenStudio, onOpenTemplates, onOpenSaved, onRequi
     </header>
 
     <div className="nfy-tabs" role="tablist" aria-label="Feed type">
-      {["For You","Following","Discover"].map(tab=><button key={tab} className={activeTab===tab?"active":""} onClick={()=>{setActiveTab(tab);setActiveIndex(0);}}>{tab}</button>)}
+      {["For You","Following","Discover","TikTok"].map(tab=><button key={tab} className={activeTab===tab?"active":""} onClick={()=>{setActiveTab(tab);setActiveIndex(0);}}>{tab}</button>)}
       <span className="nfy-preview-tag"><Sparkles size={12}/> {livePosts.length ? "NEXUS PULSE" : "PULSE PREVIEW"}</span>
     </div>
 
+    {activeTab==="TikTok" ? <TikTokHub onOpenStudio={onOpenStudio} onRequireSignIn={onRequireSignIn}/> : <>
     {activeTab==="Discover" && <div className="nfy-discover">
       <div><span className="nfy-kicker">FIND YOUR NEXT IDEA</span><h2>Explore the creative universe.</h2><p>Search by topic or browse a category to find inspiration.</p>{signedIn && <button className="nfy-create" onClick={()=>setCreatorTopicsOpen(true)}>Set my creator topics</button>}</div>
       <div className="nfy-categories">{["All","Creative","Design","Learning","Lifestyle","Gaming","Music","Business"].map(item=><button key={item} className={category===item?"selected":""} onClick={()=>{setCategory(item);setActiveIndex(0);if(item!=="All"){const next=preferredCategories.includes(item)?preferredCategories.filter(value=>value!==item):[...preferredCategories,item];setPreferredCategories(next);persistPulse({preferredCategories:next});}}}>{item}</button>)}</div>
@@ -322,6 +325,7 @@ export function ForYouPage({ onOpenStudio, onOpenTemplates, onOpenSaved, onRequi
 
     <div className="nfy-notice"><Sparkles size={14}/><span>{feedLoading ? "Loading community posts…" : serviceError ? serviceError : notice}</span><button onClick={()=>setNotice("Preview mode · sample posts only")} aria-label="Dismiss notice"><X size={14}/></button></div>
 
+    </>}
     <footer className="nfy-bottom">
       <button className="active"><Compass size={18}/><span>For You</span></button>
       <button onClick={()=>setActiveTab("Discover")}><Search size={18}/><span>Discover</span></button>
