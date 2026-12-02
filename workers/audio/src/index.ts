@@ -111,7 +111,7 @@ async function generate(job:Job,env:Env,publicBase:string):Promise<Job>{
 }
 
 type TrendTrack = { id:string; title:string; artist:string; rank:number; rankChange:number; trendScore:number; sources:string[]; url:string; region:string };
-type TrendCache = { region:string; updatedAt:string; providers:string[]; tracks:TrendTrack[] };
+type TrendCache = { region:string; updatedAt:string; providers:string[]; tracks:TrendTrack[]; warnings?:string[] };
 const trendKey=(region:string)=>"nexus:audio-trends:v1:"+region;
 const trendIdentity=(title:string,artist:string)=>[title,artist].map(value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()).join("::");
 async function fetchTrendJson(url:string,headers:Record<string,string>={}){
@@ -122,36 +122,47 @@ async function fetchTrendJson(url:string,headers:Record<string,string>={}){
 async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
   const country=String(region||"NG").toUpperCase().replace(/[^A-Z]/g,"").slice(0,2)||"NG";
   const providers:Array<{name:string;tracks:Array<{title:string;artist:string;rank:number;url:string}>}>=[];
-  const requests:Array<Promise<void>>=[];
-  requests.push((async()=>{
+  const requests:Array<{name:string;run:Promise<void>}>=[];
+  requests.push({name:"Apple Music Charts",run:(async()=>{
     const feed=await fetchTrendJson("https://rss.applemarketingtools.com/api/v2/"+country.toLowerCase()+"/music/most-played/50/songs.json");
     const items=Array.isArray(feed?.feed?.results)?feed.feed.results:[];
     const tracks=items.flatMap((item:any,index:number)=>item?.name&&item?.artistName?[{title:String(item.name),artist:String(item.artistName),rank:index+1,url:String(item.url||"https://music.apple.com/"+country.toLowerCase()+"/browse")}]:[]);
     if(tracks.length) providers.push({name:"Apple Music Charts",tracks});
-  })());
-  requests.push((async()=>{
+  })()});
+  requests.push({name:"Deezer Charts",run:(async()=>{
     const feed=await fetchTrendJson("https://api.deezer.com/chart/0/tracks?limit=50");
     const items=Array.isArray(feed?.data)?feed.data:[];
     const tracks=items.flatMap((item:any,index:number)=>item?.title&&item?.artist?.name?[{title:String(item.title),artist:String(item.artist.name),rank:index+1,url:String(item.link||"https://www.deezer.com/channels/explore")}]:[]);
     if(tracks.length) providers.push({name:"Deezer Charts",tracks});
-  })());
-  if(env.TIKTOK_ACCESS_TOKEN&&env.TIKTOK_BUSINESS_ID){
-    requests.push((async()=>{
-      const params=new URLSearchParams({business_id:env.TIKTOK_BUSINESS_ID,genre:"ALL",country_code:country,date_range:"7DAY"});
-      const data=await fetchTrendJson("https://business-api.tiktok.com/open_api/v1.3/discovery/cml/trending_list/?"+params.toString(),{"Access-Token":env.TIKTOK_ACCESS_TOKEN});
-      if(data?.code!==undefined&&Number(data.code)!==0) throw new Error("TikTok Discovery API returned code "+data.code+": "+String(data.message||"request failed"));
+  })()});
+  const tiktokConfigured=Boolean(env.TIKTOK_ACCESS_TOKEN&&env.TIKTOK_BUSINESS_ID);
+  if(tiktokConfigured){
+    requests.push({name:"TikTok Commercial Music Library",run:(async()=>{
+      const params=new URLSearchParams({business_id:env.TIKTOK_BUSINESS_ID!,genre:"ALL",country_code:country,date_range:"7DAY"});
+      const data=await fetchTrendJson("https://business-api.tiktok.com/open_api/v1.3/discovery/cml/trending_list/?"+params.toString(),{"Access-Token":env.TIKTOK_ACCESS_TOKEN!});
+      if(data?.code!==undefined&&Number(data.code)!==0){
+        const detail=String(data.message||"request failed").replace(/[\\r\\n]+/g," ").slice(0,180);
+        throw new Error("TikTok Discovery API code "+data.code+": "+detail);
+      }
       const items=Array.isArray(data?.data?.list)?data.data.list:[];
       const tracks=items.flatMap((item:any,index:number)=>{
         const title=String(item?.commercial_music_name||item?.name||item?.music_name||item?.title||"").trim();
-        const artist=String(item?.artist||item?.artist_name||"").trim();
-        if(!title||!artist)return [];
+        const artist=String(item?.artist||item?.artist_name||"Artist not listed").trim()||"Artist not listed";
+        if(!title)return [];
         const rank=Number(item?.rank_position||index+1);
         return [{title,artist,rank:Number.isFinite(rank)&&rank>0?rank:index+1,url:"https://ads.tiktok.com/business/creativecenter/music/pc/en"}];
       });
-      if(tracks.length)providers.push({name:"TikTok Commercial Music Library",tracks});
-    })());
+      if(!tracks.length) throw new Error("TikTok returned no CML tracks for "+country+". Confirm the account, region and discovery.cml.read permission.");
+      providers.push({name:"TikTok Commercial Music Library",tracks});
+    })()});
   }
-  const settled=await Promise.allSettled(requests);
+  const settled=await Promise.allSettled(requests.map(item=>item.run));
+  const warnings=settled.flatMap((result,index)=>result.status==="rejected"
+    ? [requests[index].name+": "+String(result.reason instanceof Error?result.reason.message:"provider request failed").replace(/[\\r\\n]+/g," ").slice(0,220)]
+    : []);
+  if(tiktokConfigured&&!providers.some(item=>item.name==="TikTok Commercial Music Library")&&!warnings.some(item=>item.startsWith("TikTok Commercial Music Library:"))){
+    warnings.push("TikTok Commercial Music Library: no tracks returned for "+country+".");
+  }
   const previous=await env.AUDIO_JOBS.get("nexus:audio-trends:previous:"+country,"json") as Array<{key:string;rank:number}>|null;
   const previousRanks=new Map((previous||[]).map(item=>[item.key,item.rank]));
   const merged=new Map<string,{title:string;artist:string;rank:number;sources:string[];url:string;points:number}>();
@@ -173,7 +184,7 @@ async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
     return {id:key,title:item.title,artist:item.artist,rank:item.rank,rankChange,trendScore,sources:item.sources,url:item.url,region:country};
   }).sort((a,b)=>b.trendScore-a.trendScore).slice(0,60);
   await env.AUDIO_JOBS.put("nexus:audio-trends:previous:"+country,JSON.stringify(tracks.map(item=>({key:item.id,rank:item.rank}))),{expirationTtl:60*60*48});
-  const cache:TrendCache={region:country,updatedAt:new Date().toISOString(),providers:providers.map(item=>item.name),tracks};
+  const cache:TrendCache={region:country,updatedAt:new Date().toISOString(),providers:providers.map(item=>item.name),tracks,warnings};
   await env.AUDIO_JOBS.put(trendKey(country),JSON.stringify(cache),{expirationTtl:60*60*24});
   if(!providers.length&&settled.length)throw new Error("No trend chart provider returned data.");
   return cache;
