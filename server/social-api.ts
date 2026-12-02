@@ -21,7 +21,9 @@ export function getConfig() {
     anonKey: String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || ""),
     serviceKey: String(env.SUPABASE_SERVICE_ROLE_KEY || ""),
     cloudflareAccountId: String(env.CLOUDFLARE_ACCOUNT_ID || ""),
-    cloudflareToken: String(env.CLOUDFLARE_STREAM_TOKEN || "")
+    cloudflareToken: String(env.CLOUDFLARE_STREAM_TOKEN || ""),
+    supportEmail: String(env.NEXUS_SUPPORT_EMAIL || ""),
+    privacyEmail: String(env.NEXUS_PRIVACY_EMAIL || "")
   };
 }
 
