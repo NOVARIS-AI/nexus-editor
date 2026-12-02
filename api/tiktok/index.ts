@@ -183,6 +183,23 @@ export default async function handler(req: any, res: any) {
       return redirect(res, callbackReturn("connected"));
     }
 
+    if (path === "/api/tiktok/connection" && req.method === "DELETE") {
+      const user = await authenticate(req);
+      if (!user) return sendJson(res, 401, { error: "Sign in to disconnect TikTok." });
+      const row = await connectionFor(user.id);
+      if (row) {
+        try {
+          const tokens = await decryptTokens(row);
+          await fetch(API_BASE + "/v2/oauth/revoke/", {
+            method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ client_key: c.clientKey, client_secret: c.clientSecret, token: tokens.access_token }).toString()
+          });
+        } catch { /* Local credential deletion is still required if remote revocation is unavailable. */ }
+        await supabaseRest("tiktok_connections?user_id=eq." + encodeURIComponent(user.id), { method: "DELETE" });
+      }
+      return sendJson(res, 200, { connected: false });
+    }
+
     if (path === "/api/tiktok/connection") {
       if (!methodOnly(req, res, "GET")) return;
       const user = await authenticate(req);
