@@ -21,3 +21,5 @@
 .nexus-publish-uploaded>svg{color:#75d6a8}
 
 .nexus-publish-render-note{display:block;margin:7px 2px 12px;color:#c7b9d3;font-size:9px;line-height:1.5;text-align:center}
+
+.nexus-publish-destinations{display:flex;gap:5px;margin-left:auto;align-self:center}.nexus-publish-destinations button{border:1px solid #ffffff20;border-radius:8px;padding:7px 9px;background:#ffffff08;color:#bdb4c8;font-size:8px;font-weight:750;white-space:nowrap}.nexus-publish-destinations button.selected{border-color:#bd8dd7;background:#a66ac526;color:#f1ddff}@media(max-width:520px){.nexus-publish-destinations{order:4;width:100%;margin:0}.nexus-publish-head{flex-wrap:wrap}.nexus-publish-draft{margin-left:auto}}
