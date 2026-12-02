@@ -458,7 +458,7 @@ export default function App() {
   const [savedProjectDrafts, setSavedProjectDrafts] = useState<LocalDraft[]>(() => readSavedProjectDrafts());
   // A previous session is offered as a recoverable draft, never opened automatically.
   const [workspaceHasBeenOpened, setWorkspaceHasBeenOpened] = useState(false);
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() => new URLSearchParams(window.location.search).has("tiktok") ? "for-you" : "home");
   const [pendingLeaveAction, setPendingLeaveAction] = useState<{kind:"new"}|{kind:"navigate";page:Page}|null>(null);
   const [workspaceSetupVisible, setWorkspaceSetupVisible] = useState(() => !["complete","skipped"].includes(localStorage.getItem("nexus-workspace-setup") || ""));
   const finishWorkspaceSetup = () => { localStorage.setItem("nexus-workspace-setup", "complete"); setWorkspaceSetupVisible(false); };
