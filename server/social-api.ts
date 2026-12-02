@@ -22,7 +22,7 @@ export function getConfig() {
     serviceKey: String(env.SUPABASE_SERVICE_ROLE_KEY || ""),
     cloudflareAccountId: String(env.CLOUDFLARE_ACCOUNT_ID || ""),
     cloudflareToken: String(env.CLOUDFLARE_STREAM_TOKEN || ""),
-    supportEmail: String(env.NEXUS_SUPPORT_EMAIL || ""),
+    supportEmail: String(env.NEXUS_SUPPORT_EMAIL || "schoolershubit5@gmail.com"),
     privacyEmail: String(env.NEXUS_PRIVACY_EMAIL || "")
   };
 }
