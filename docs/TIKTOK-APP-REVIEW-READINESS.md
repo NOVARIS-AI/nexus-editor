@@ -9,7 +9,7 @@ Status: integration scope selected; implementation and TikTok approval are still
 - Description (under 120 characters): Video editor for creating, editing and exporting videos with timelines, effects, text and audio tools.
 - Platform: Web for Login Kit / Content Posting API / Display API. Add Android only when Share Kit is integrated and demonstrated in the native Capacitor app.
 - Web/Desktop URL: https://nexus-studio-app.schoolershubit5.workers.dev
-- Register the exact HTTPS OAuth redirect URI implemented by the Cloudflare Worker. Do not invent a callback URL.
+- OAuth redirect URI: https://nexus-studio-app.schoolershubit5.workers.dev/api/tiktok/callback
 
 ## Selected integration scope
 
@@ -30,9 +30,9 @@ Do not request `user.info.profile`, `user.info.stats`, `video.manage`, Research 
 
 NEXUS has a Cloudflare Worker entry point, Supabase user authentication, a secure NEXUS Community video upload pipeline, and an audio-worker trend collector that can use optional TikTok CML signals. The existing community publishing flow is not TikTok publishing. Do not describe it as such.
 
-No complete TikTok OAuth connection, creator profile/videos, Direct Post, TikTok Inbox draft upload, Android Share Kit or user-facing embed workflow is confirmed implemented yet. The app must not show simulated TikTok connection or publish success.
+Core web integration code is now committed: server-side OAuth/token handling, connected-account profile/videos, Direct Post and Inbox draft initialisation, status checks, a TikTok destination in Studio publishing, and a TikTok tab in For You with public embeds and chart-backed audio trend signals. The Supabase migration still needs to be applied and Worker secrets must be configured. The app has not yet completed real TikTok sandbox testing or approval. Android Share Kit remains deferred until Android is added as an approved TikTok platform/product and its native flow can be demonstrated. No simulated connection or publish success is used.
 
-## Important TikTok publishing constraints
+## For You and Studio integration\n\nThe For You page now has a TikTok tab for the connected user’s own public videos, official Player embeds for public video references, and chart-backed audio trend signals. It is not a general-purpose global TikTok video feed. Studio has a separate TikTok destination for Direct Post and Inbox draft upload; NEXUS Community publishing remains independent. TikTok CML is surfaced only as a trend signal through the separate Business API credentials and must not be treated as an unrestricted audio export licence.\n\n## Important TikTok publishing constraints
 
 - Direct Post requires querying creator information before rendering the final posting controls.
 - Direct Post uses `video.publish`; Inbox draft upload uses `video.upload`.
@@ -48,7 +48,7 @@ No complete TikTok OAuth connection, creator profile/videos, Direct Post, TikTok
 - `TIKTOK_TOKEN_ENCRYPTION_KEY` (dedicated 256-bit key)
 - Existing trusted Supabase server configuration
 
-Never put credentials in browser code, screenshots, demo recordings, Git commits or chat. See the implementation plan for token encryption, state handling, routes, tests and rollout gates.
+Never put credentials in browser code, screenshots, demo recordings, Git commits or chat. The encryption key must be a base64-encoded 32-byte key. Optional \`TIKTOK_REQUESTED_SCOPES\` can restrict the requested list to scopes already approved for the app. Apply the migration \`supabase/migrations/202612020001_tiktok_integration.sql\` before testing. Set secrets only in the Cloudflare Worker secret store. See the implementation plan for token encryption, state handling, routes, tests and rollout gates.
 
 ## Legal and account-owner requirements
 
