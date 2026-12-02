@@ -1,6 +1,6 @@
 # NEXUS EDITOR × TikTok — implementation plan
 
-Status: approved product direction; API access, scopes, audit and production credentials are not yet confirmed. This plan does not claim TikTok has approved the app or any scope.
+Status: core web implementation committed; database migration, Worker secrets, TikTok product/scope approval, sandbox verification and Content Posting API audit remain release gates. This does not claim TikTok has approved the app or any scope.
 
 ## Product scope selected
 
@@ -33,7 +33,7 @@ Official references:
 - Share Kit Android: https://developers.tiktok.com/docs/en/share-kit-android-quickstart-v2
 - Embed Player / oEmbed: https://developers.tiktok.com/docs/en/embed-videos
 
-## Existing NEXUS architecture to reuse
+## Implemented in the repository\n\n- Added `api/tiktok/index.ts`: server-side OAuth state, token exchange/refresh, encrypted token storage, connection status/disconnect, profile/videos, creator-info, Direct Post and Inbox draft initialisation, and publish-status polling.\n- Added private-table migration `supabase/migrations/202612020001_tiktok_integration.sql`. It must be applied to the dedicated NEXUS Supabase project before the endpoints can work.\n- Registered TikTok routes in `cloudflare/nexus-app/worker.js`.\n- Added `src/social/TikTokHub.tsx` to the For You page. It shows the connected user’s own videos, official TikTok Player embeds for public references, and chart-backed audio trend signals. TikTok CML appears only when the existing audio worker has its separate TikTok Business credentials.\n- Added `src/social/TikTokPublishPanel.tsx` as a separate TikTok destination in the Studio publish flow. It supports both Direct Post and Inbox draft uploads, live creator privacy settings, chunked transfer and status checks. NEXUS Community publishing remains separate.\n- The For You page automatically opens the TikTok tab after a successful OAuth return.\n- TikTok video uploads use sequential chunks; the final chunk absorbs the remainder in accordance with TikTok’s media transfer guide.\n\nNot implemented yet: native Android Share Kit SDK, because the current TikTok app registration is Web-first and Android product/package approval and native review demo are prerequisites. The current Android system share sheet is not being misrepresented as TikTok Share Kit.\n\n## Existing NEXUS architecture to reuse
 
 - Web app: `src/App.tsx`, React/Vite.
 - Cloudflare entry point: `cloudflare/nexus-app/worker.js`.
