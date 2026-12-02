@@ -31,7 +31,7 @@ export function TikTokHub({ onOpenStudio, onRequireSignIn }: Props) {
     } catch(e) { setError(e instanceof Error?e.message:"TikTok details could not load."); }
     finally { setLoading(false); }
   };
-  useEffect(()=>{void refresh();},[]);
+  useEffect(()=>{const status=new URLSearchParams(window.location.search).get("tiktok");if(status==="connected")setNotice("TikTok account connected successfully.");else if(status==="denied")setError("TikTok authorisation was cancelled.");else if(status==="expired")setError("The TikTok connection request expired. Please try again.");if(status)window.history.replaceState({}, "", window.location.pathname);void refresh();},[]);
   const connect=async()=>{
     setBusy(true);setError("");
     try { await startTikTokConnect(); }
