@@ -30,7 +30,8 @@ export default async function handler(req, res, workerEnv = {}) {
       region,
       updatedAt: typeof payload.updatedAt === "string" ? payload.updatedAt : null,
       providers: Array.isArray(payload.providers) ? payload.providers.filter((item) => typeof item === "string").slice(0, 8) : [],
-      tracks
+      tracks,
+      warnings: Array.isArray(payload.warnings) ? payload.warnings.filter((item) => typeof item === "string").slice(0, 6) : []
     });
   } catch {
     return res.status(502).json({ error: "The background trend service timed out or could not be reached." });
