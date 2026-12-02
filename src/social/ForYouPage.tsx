@@ -41,7 +41,7 @@ type Props = { onOpenStudio: () => void; onOpenTemplates: () => void; onOpenSave
 
 export function ForYouPage({ onOpenStudio, onOpenTemplates, onOpenSaved, onRequireSignIn }: Props) {
   const { signedIn } = useNexusAuth();
-  const [activeTab,setActiveTab] = useState("For You");
+  const [activeTab,setActiveTab] = useState(()=>new URLSearchParams(window.location.search).has("tiktok")?"TikTok":"For You");
   const [livePosts,setLivePosts] = useState<FeedPost[]>([]);
   const [feedLoading,setFeedLoading] = useState(false);
   const [serviceError,setServiceError] = useState("");
