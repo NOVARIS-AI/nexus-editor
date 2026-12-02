@@ -35,7 +35,7 @@ export function TikTokHub({ onOpenStudio, onRequireSignIn }: Props) {
   const connect=async()=>{
     setBusy(true);setError("");
     try { await startTikTokConnect(); }
-    catch(e){setError(e instanceof Error?e.message:"Could not start TikTok connection.");setBusy(false);}
+    catch(e){const message=e instanceof Error?e.message:"Could not start TikTok connection.";setError(message);if(message.toLowerCase().includes("sign in"))onRequireSignIn();setBusy(false);}
   };
   const disconnect=async()=>{
     if(!window.confirm("Disconnect TikTok from NEXUS? This removes the saved TikTok tokens from NEXUS."))return;
