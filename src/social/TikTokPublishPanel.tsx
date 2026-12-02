@@ -40,13 +40,13 @@ export function TikTokPublishPanel({projectName,onClose,onBack,onRenderVideo}:Pr
   const chooseFile=(next:File|null)=>{
     setFile(null);setJob(null);setPublishId("");setProgress(0);setError("");setNotice("");
     if(!next)return;
-    if(next.type.toLowerCase()!=="video/mp4"&&!/\.mp4$/i.test(next.name)){setError("TikTok publishing needs an MP4 video. Export your timeline as MP4 (H.264) and try again.");return;}
-    if(next.size<=0||next.size>MAX_BYTES){setError("Choose an MP4 video up to 500 MB.");return;}
+    if(!["video/mp4","video/webm","video/quicktime"].includes(next.type.toLowerCase())&&!/\.(mp4|webm|mov)$/i.test(next.name)){setError("Choose an MP4, WebM or MOV video. MP4 with H.264 is recommended.");return;}
+    if(next.size<=0||next.size>MAX_BYTES){setError("Choose a supported video up to 500 MB.");return;}
     setFile(next);
   };
   const render=async()=>{
     setRendering(true);setError("");setNotice("");
-    try{const rendered=await onRenderVideo();if(!rendered){setError("NEXUS could not render this timeline.");return;}chooseFile(rendered);if(rendered.type!=="video/mp4")setError("This render is not MP4. Choose an MP4 export for TikTok.");else setNotice("Studio render is ready. Review the caption and TikTok settings before sending.");}
+    try{const rendered=await onRenderVideo();if(!rendered){setError("NEXUS could not render this timeline.");return;}chooseFile(rendered);if(!["video/mp4","video/webm","video/quicktime"].includes(rendered.type.toLowerCase()))setError("This render format is not supported by TikTok. Export as MP4, WebM or MOV.");else setNotice("Studio render is ready. Review the caption and TikTok settings before sending.");}
     catch(e){setError(e instanceof Error?e.message:"Could not render this project.");}
     finally{setRendering(false);}
   };
@@ -75,11 +75,11 @@ export function TikTokPublishPanel({projectName,onClose,onBack,onRenderVideo}:Pr
       const endpoint=mode==="direct"?"/api/tiktok/publish/direct/init":"/api/tiktok/publish/draft/init";
       const init=await tiktokApi<InitResult>(endpoint,"POST",{videoSize:file.size,caption,privacyLevel:privacy,allowComments,allowDuet,allowStitch});
       setPublishId(init.publishId);
-      const chunks=Math.ceil(file.size/init.chunkSize);
+      const chunks=init.totalChunkCount;
       for(let index=0;index<chunks;index++){
-        const start=index*init.chunkSize;const end=Math.min(file.size,start+init.chunkSize);
+        const start=index*init.chunkSize;const end=index===chunks-1?file.size:Math.min(file.size,start+init.chunkSize);
         setStage("Uploading video · part "+(index+1)+" of "+chunks);
-        const response=await fetch(init.uploadUrl,{method:"PUT",headers:{"Content-Type":"video/mp4","Content-Range":`bytes ${start}-${end-1}/${file.size}`},body:file.slice(start,end)});
+        const response=await fetch(init.uploadUrl,{method:"PUT",headers:{"Content-Type":file.type||"video/mp4","Content-Range":`bytes ${start}-${end-1}/${file.size}`},body:file.slice(start,end)});
         if(!response.ok)throw new Error("TikTok video transfer failed on part "+(index+1)+" ("+response.status+"). You can check the upload status before retrying.");
         setProgress(Math.round(end/file.size*100));
       }
@@ -99,7 +99,7 @@ export function TikTokPublishPanel({projectName,onClose,onBack,onRenderVideo}:Pr
         <div className="nexus-tiktok-mode"><button className={mode==="draft"?"selected":""} onClick={()=>{setMode("draft");setJob(null);setConfirmed(false);}}><b>Send as draft</b><small>Continue editing and publish inside TikTok.</small></button><button className={mode==="direct"?"selected":""} onClick={()=>{setMode("direct");setJob(null);setConfirmed(false);}}><b>Direct Post</b><small>Publish from NEXUS after final confirmation.</small></button></div>
         {mode==="direct"&&<div className="nexus-tiktok-creator-settings"><div><b>Creator posting settings</b><small>We must fetch your latest TikTok privacy options and limits before Direct Post.</small></div><button onClick={()=>void fetchCreator()} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>}
         {mode==="direct"&&creator&&<div className="nexus-tiktok-creator-controls"><label>Who can watch?<select value={privacy} onChange={e=>{setPrivacy(e.target.value);setConfirmed(false);}}>{creator.privacyOptions.map(option=><option value={option} key={option}>{option==="PUBLIC_TO_EVERYONE"?"Everyone":option==="MUTUAL_FOLLOW_FRIENDS"?"Friends":option==="FOLLOWER_OF_CREATOR"?"Followers":"Only you"}</option>)}</select></label><div className="nexus-tiktok-checks">{!creator.commentDisabled&&<label><input type="checkbox" checked={allowComments} onChange={e=>{setAllowComments(e.target.checked);setConfirmed(false);}}/> Allow comments</label>}{!creator.duetDisabled&&<label><input type="checkbox" checked={allowDuet} onChange={e=>{setAllowDuet(e.target.checked);setConfirmed(false);}}/> Allow Duet</label>}{!creator.stitchDisabled&&<label><input type="checkbox" checked={allowStitch} onChange={e=>{setAllowStitch(e.target.checked);setConfirmed(false);}}/> Allow Stitch</label>}</div><small>Maximum video duration reported by TikTok: {creator.maxVideoDurationSeconds||"Not supplied"} seconds.</small></div>}
-        <div className="nexus-tiktok-file-area"><input ref={picker} hidden type="file" accept="video/mp4,.mp4" onChange={e=>chooseFile(e.target.files?.[0]||null)}/><button className="nexus-tiktok-action" onClick={()=>void render()} disabled={busy||rendering}><Video size={16}/>{rendering?"Rendering timeline…":"Render current Studio timeline"}</button><button className="nexus-tiktok-action secondary" onClick={()=>picker.current?.click()} disabled={busy||rendering}><FileVideo size={16}/>{file?"Choose another MP4":"Choose an MP4 video"}</button>{file&&<div className="nexus-tiktok-selected-file"><FileVideo size={17}/><span><b>{file.name}</b><small>{(file.size/1024/1024).toFixed(1)} MB · MP4</small></span><button onClick={()=>chooseFile(null)} disabled={busy}><X size={14}/></button></div>}</div>
+        <div className="nexus-tiktok-file-area"><input ref={picker} hidden type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" onChange={e=>chooseFile(e.target.files?.[0]||null)}/><button className="nexus-tiktok-action" onClick={()=>void render()} disabled={busy||rendering}><Video size={16}/>{rendering?"Rendering timeline…":"Render current Studio timeline"}</button><button className="nexus-tiktok-action secondary" onClick={()=>picker.current?.click()} disabled={busy||rendering}><FileVideo size={16}/>{file?"Choose another MP4":"Choose an MP4 video"}</button>{file&&<div className="nexus-tiktok-selected-file"><FileVideo size={17}/><span><b>{file.name}</b><small>{(file.size/1024/1024).toFixed(1)} MB · {file.type||"video"}</small></span><button onClick={()=>chooseFile(null)} disabled={busy}><X size={14}/></button></div>}</div>
         <label className="nexus-tiktok-caption">Caption<textarea maxLength={2200} value={caption} onChange={e=>{setCaption(e.target.value);setConfirmed(false);}} placeholder="Write a caption for your TikTok…"/><small>{caption.length}/2200</small></label>
         {mode==="direct"?<div className="nexus-tiktok-warning"><Lock size={16}/><span>Unaudited TikTok apps are restricted to private-only posts. Public posting stays unavailable until TikTok completes the required audit.</span></div>:<div className="nexus-tiktok-warning"><ShieldCheck size={16}/><span>Draft upload sends your video to TikTok Inbox. Open TikTok to finish editing and publish it there.</span></div>}
         {mode==="direct"&&<label className="nexus-tiktok-confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I reviewed the TikTok account, caption, visibility and interaction settings, and I confirm this post.</label>}
