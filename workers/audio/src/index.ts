@@ -112,7 +112,7 @@ async function generate(job:Job,env:Env,publicBase:string):Promise<Job>{
 
 type TrendTrack = { id:string; title:string; artist:string; rank:number; rankChange:number; trendScore:number; sources:string[]; url:string; region:string };
 type TrendCache = { region:string; updatedAt:string; providers:string[]; tracks:TrendTrack[]; warnings?:string[] };
-const trendKey=(region:string)=>"nexus:audio-trends:v1:"+region;
+const trendKey=(region:string)=>"nexus:audio-trends:v2:"+region;
 const trendIdentity=(title:string,artist:string)=>[title,artist].map(value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()).join("::");
 async function fetchTrendJson(url:string,headers:Record<string,string>={}){
   const response=await fetch(url,{headers:{Accept:"application/json",...headers},signal:AbortSignal.timeout(12000)});
@@ -193,7 +193,7 @@ export default {
   async fetch(request:Request,env:Env,ctx:ExecutionContextLike):Promise<Response>{
     const url=new URL(request.url),path=url.pathname;
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Max-Age":"86400"}});
-    if(path==="/health"&&request.method==="GET") return json({ok:true,service:"nexus-audio-router",storage:{provider:"supabase-storage",configured:Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),bucket:env.SUPABASE_AUDIO_BUCKET||"nexus-audio-outputs"},providers:{elevenlabs:Boolean(env.ELEVENLABS_API_KEY),stableAudio:Boolean(env.STABILITY_API_KEY),disband:Boolean(env.DISBAND_KEY)}});
+    if(path==="/health"&&request.method==="GET") return json({ok:true,service:"nexus-audio-router",storage:{provider:"supabase-storage",configured:Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),bucket:env.SUPABASE_AUDIO_BUCKET||"nexus-audio-outputs"},providers:{elevenlabs:Boolean(env.ELEVENLABS_API_KEY),stableAudio:Boolean(env.STABILITY_API_KEY),disband:Boolean(env.DISBAND_KEY),tiktokCml:Boolean(env.TIKTOK_ACCESS_TOKEN&&env.TIKTOK_BUSINESS_ID)},tiktokCml:{configured:Boolean(env.TIKTOK_ACCESS_TOKEN&&env.TIKTOK_BUSINESS_ID),requiredScope:"discovery.cml.read"}});
     if(request.headers.get("Authorization")!=="Bearer "+env.NEXUS_AUDIO_WORKER_TOKEN) return json({error:"Unauthorized"},401);
     if(path==="/trends"&&request.method==="GET"){
       const region=String(url.searchParams.get("region")||"NG").toUpperCase().replace(/[^A-Z]/g,"").slice(0,2)||"NG";
