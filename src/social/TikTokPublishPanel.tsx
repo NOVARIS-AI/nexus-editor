@@ -89,7 +89,7 @@ export function TikTokPublishPanel({projectName,onClose,onBack,onRenderVideo}:Pr
     }catch(e){setError(e instanceof Error?e.message:"TikTok upload failed. Your NEXUS project remains unchanged.");}
     finally{setBusy(false);setStage("");}
   };
-  const canUpload=Boolean(file&&connection?.connected&&!busy&&!rendering&&!job);
+  const canUpload=Boolean(file&&connection?.connected&&!busy&&!rendering&&!job&&!publishId);
   return <div className="nexus-tiktok-publish-overlay" role="dialog" aria-modal="true" aria-label="Publish to TikTok">
     <section className="nexus-tiktok-publish-modal">
       <header className="nexus-tiktok-publish-head"><button onClick={onBack} disabled={busy||rendering} aria-label="Back to destinations"><ArrowLeft size={17}/></button><div><span>STUDIO → TIKTOK</span><h2>Send your creation to TikTok</h2><small>{projectName}</small></div><button onClick={onClose} disabled={busy||rendering} aria-label="Close"><X size={18}/></button></header>
@@ -107,7 +107,7 @@ export function TikTokPublishPanel({projectName,onClose,onBack,onRenderVideo}:Pr
         {job&&<div className="nexus-tiktok-job-status"><CheckCircle2 size={18}/><div><b>{statusLabel(job.status,job.mode)}</b><small>Reference: {job.publishId}</small>{job.failReason&&<small>{job.failReason}</small>}{job.mode==="draft"&&(job.status==="SEND_TO_USER_INBOX"||job.status==="PUBLISH_TO_TIKTOK_INBOX")&&<a href="https://www.tiktok.com/inbox" target="_blank" rel="noreferrer">Open TikTok Inbox <ExternalLink size={12}/></a>}{job.mode==="direct"&&job.status==="PUBLISH_COMPLETE"&&<small>{job.publicPostIds.length?"TikTok post ID: "+job.publicPostIds.join(", "):"TikTok confirmed publication."}</small>}</div></div>}
         {error&&<p className="nexus-tiktok-publish-error" role="alert">{error}</p>}{notice&&<p className="nexus-tiktok-publish-notice" role="status">{notice}</p>}
       </div>
-      <footer className="nexus-tiktok-publish-foot"><button onClick={onBack} disabled={busy||rendering}>Back</button>{job?<button className="primary" onClick={()=>void checkStatus()} disabled={busy}><RefreshCw size={14}/> Check status</button>:<button className="primary" onClick={()=>void upload()} disabled={!canUpload||(mode==="direct"&&(!creator||!confirmed))}>{busy?<><LoaderCircle size={14}/> Sending…</>:<><UploadCloud size={15}/>{mode==="direct"?"Publish to TikTok":"Send to TikTok drafts"}</>}</button>}</footer>
+      <footer className="nexus-tiktok-publish-foot"><button onClick={onBack} disabled={busy||rendering}>Back</button>{job||publishId?<button className="primary" onClick={()=>void checkStatus()} disabled={busy}><RefreshCw size={14}/> Check status</button>:<button className="primary" onClick={()=>void upload()} disabled={!canUpload||(mode==="direct"&&(!creator||!confirmed))}>{busy?<><LoaderCircle size={14}/> Sending…</>:<><UploadCloud size={15}/>{mode==="direct"?"Publish to TikTok":"Send to TikTok drafts"}</>}</button>}</footer>
     </section>
   </div>;
 }
