@@ -141,7 +141,7 @@ async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
       const params=new URLSearchParams({business_id:env.TIKTOK_BUSINESS_ID!,genre:"ALL",country_code:country,date_range:"7DAY"});
       const data=await fetchTrendJson("https://business-api.tiktok.com/open_api/v1.3/discovery/cml/trending_list/?"+params.toString(),{"Access-Token":env.TIKTOK_ACCESS_TOKEN!});
       if(data?.code!==undefined&&Number(data.code)!==0){
-        const detail=String(data.message||"request failed").replace(/[\\r\\n]+/g," ").slice(0,180);
+        const detail=String(data.message||"request failed").replace(/[\r\n]+/g," ").slice(0,180);
         throw new Error("TikTok Discovery API code "+data.code+": "+detail);
       }
       const items=Array.isArray(data?.data?.list)?data.data.list:[];
@@ -158,7 +158,7 @@ async function refreshAudioTrends(env:Env,region="NG"):Promise<TrendCache>{
   }
   const settled=await Promise.allSettled(requests.map(item=>item.run));
   const warnings=settled.flatMap((result,index)=>result.status==="rejected"
-    ? [requests[index].name+": "+String(result.reason instanceof Error?result.reason.message:"provider request failed").replace(/[\\r\\n]+/g," ").slice(0,220)]
+    ? [requests[index].name+": "+String(result.reason instanceof Error?result.reason.message:"provider request failed").replace(/[\r\n]+/g," ").slice(0,220)]
     : []);
   if(tiktokConfigured&&!providers.some(item=>item.name==="TikTok Commercial Music Library")&&!warnings.some(item=>item.startsWith("TikTok Commercial Music Library:"))){
     warnings.push("TikTok Commercial Music Library: no tracks returned for "+country+".");
