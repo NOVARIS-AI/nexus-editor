@@ -57,6 +57,24 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config wrangler.toml
 
+      - name: Connect Supabase browser configuration
+        working-directory: cloudflare/nexus-app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_ANON_KEY:-}" ]; then
+            printf '%s' "$SUPABASE_URL" | npx --yes wrangler@4 secret put SUPABASE_URL --config wrangler.toml
+            printf '%s' "$SUPABASE_ANON_KEY" | npx --yes wrangler@4 secret put SUPABASE_ANON_KEY --config wrangler.toml
+            echo "Supabase public browser configuration connected to the Worker."
+          else
+            echo "::warning::Supabase configuration is not available in GitHub Actions secrets. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) in repository Actions secrets, then rerun this workflow."
+          fi
+
       - name: Connect the private audio worker token
         working-directory: cloudflare/nexus-app
         env:
