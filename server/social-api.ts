@@ -20,7 +20,7 @@ export function getConfig(workerEnv: Record<string, unknown> = {}) {
   // Read the binding directly: Cloudflare Worker env is not process.env.
   const value = (name: string) => String(workerEnv[name] ?? processEnv[name] ?? "");
   return {
-    supabaseUrl: (value("SUPABASE_URL") || value("VITE_SUPABASE_URL")).replace(/\\/+$/, ""),
+    supabaseUrl: (value("SUPABASE_URL") || value("VITE_SUPABASE_URL")).replace(/\/+$/, ""),
     anonKey: value("SUPABASE_ANON_KEY") || value("SUPABASE_PUBLISHABLE_KEY") || value("VITE_SUPABASE_ANON_KEY") || value("VITE_SUPABASE_PUBLISHABLE_KEY"),
     serviceKey: value("SUPABASE_SERVICE_ROLE_KEY"),
     cloudflareAccountId: value("CLOUDFLARE_ACCOUNT_ID"),
@@ -33,7 +33,7 @@ export function getConfig(workerEnv: Record<string, unknown> = {}) {
 export async function authenticate(req: any): Promise<ApiUser | null> {
   const config = getConfig();
   const header = String(req.headers?.authorization || "");
-  const token = header.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = header.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || !config.supabaseUrl || !config.anonKey) return null;
   const response = await fetch(config.supabaseUrl + "/auth/v1/user", {
     headers: { apikey: config.anonKey, Authorization: "Bearer " + token }
