@@ -83,13 +83,26 @@ export function AuthGate({ children }: Props) {
   };
 
   const googleSignIn = async () => {
-    if (!supabase) { setMessage("Connect Supabase first to enable Google sign-in."); return; }
-    setBusy(true); setMessage("");
+    setMessage("");
+    if (!supabase) {
+      setMessage("Google sign-in is unavailable because the NEXUS account service has not loaded its Supabase settings. Refresh the page; if this continues, the app's account settings need checking.");
+      return;
+    }
+    setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+      // Request the OAuth URL without relying on the SDK's implicit browser redirect.
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin,
+          skipBrowserRedirect: true
+        }
+      });
       if (error) throw error;
+      if (!data.url) throw new Error("Google sign-in did not return a redirect link. Check that Google is enabled in the NEXUS Supabase authentication providers.");
+      window.location.assign(data.url);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Google sign-in could not be started.");
+      setMessage(error instanceof Error ? error.message : "Google sign-in could not be started. Check the Google provider settings and try again.");
       setBusy(false);
     }
   };
@@ -153,7 +166,7 @@ export function AuthGate({ children }: Props) {
     <h1>{mode === "signup" ? "Create your space." : mode === "reset" ? "Reset your password." : "Create without limits."}</h1>
     <p className="nexus-auth-intro">Edit, create and share your ideas with the NEXUS creator community.</p>
     {mode !== "reset" && <div className="nexus-auth-socials">
-      <button type="button" onClick={googleSignIn} disabled={!configured || busy}>Continue with Google</button>
+      <button type="button" onClick={googleSignIn} disabled={busy}>Continue with Google</button>
     </div>}
     <div className="nexus-auth-divider"><span>or use email</span></div>
     <form className="nexus-auth-form" onSubmit={submit}>
