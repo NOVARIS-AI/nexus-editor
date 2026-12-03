@@ -25,10 +25,12 @@ import socialUploadStatus from "../../api/social/upload-status.js";
 import tiktokApi from "../../api/tiktok/index.js";
 import accountDeletionRequest from "../../api/account/deletion-request.js";
 import supportConfig from "../../api/support/config.js";
+import publicConfig from "../../api/public-config.js";
 
 const routes = new Map([
   ["/api/account/deletion-request", accountDeletionRequest],
   ["/api/support/config", supportConfig],
+  ["/api/public-config", publicConfig],
   ["/api/audio-trends", audioTrends],
   ["/api/ai-director", aiDirector],
   ["/api/cloudflare-ai", cloudflareAI],
