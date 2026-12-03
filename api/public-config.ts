@@ -1,15 +1,14 @@
 import { getConfig, methodOnly, sendJson } from "../server/social-api.js";
 
 /**
- * Returns only the Supabase browser credentials. The publishable/anon key is
- * designed to be public; the service-role key is never included here.
+ * Returns only the public browser credentials. Never expose the service-role key.
  */
-export default function handler(req: any, res: any) {
+export default function handler(req: any, res: any, workerEnv: Record<string, unknown> = {}) {
   if (!methodOnly(req, res, "GET")) return;
-  const config = getConfig();
+  const config = getConfig(workerEnv);
+  const configured = Boolean(config.supabaseUrl && config.anonKey);
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Vary", "Accept");
-  const configured = Boolean(config.supabaseUrl && config.anonKey);
   return sendJson(res, 200, {
     configured,
     supabaseUrl: configured ? config.supabaseUrl : "",
