@@ -1,9 +1,9 @@
 export default function handler(_req, res, workerEnv = {}) {
-  const env = globalThis.process?.env || {};
+  const env = { ...(globalThis.process?.env || {}), ...workerEnv };
   const present = (name) => Boolean(env[name]);
   const checks = {
     supabasePublic: present("SUPABASE_URL") || present("VITE_SUPABASE_URL"),
-    supabasePublicKey: present("SUPABASE_ANON_KEY") || present("VITE_SUPABASE_ANON_KEY") || present("VITE_SUPABASE_PUBLISHABLE_KEY"),
+    supabasePublicKey: present("SUPABASE_ANON_KEY") || present("SUPABASE_PUBLISHABLE_KEY") || present("VITE_SUPABASE_ANON_KEY") || present("VITE_SUPABASE_PUBLISHABLE_KEY"),
     supabaseServiceRole: present("SUPABASE_SERVICE_ROLE_KEY"),
     groqTranscription: present("GROQ_API_KEY"),
     cloudflareAi: Boolean(workerEnv?.AI || (present("CLOUDFLARE_ACCOUNT_ID") && present("CLOUDFLARE_API_TOKEN"))),
