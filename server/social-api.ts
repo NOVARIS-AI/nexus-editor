@@ -17,10 +17,10 @@ export function methodOnly(req: any, res: any, method: string) {
 
 /** Cloudflare Worker bindings are passed to handlers as the third argument. */
 export function getConfig(workerEnv: Record<string, unknown> = {}) {
-  const env = { ...processEnv, ...workerEnv } as Record<string, unknown>;
-  const value = (name: string) => String(env[name] || "");
+  // Read the binding directly: Cloudflare Worker env is not process.env.
+  const value = (name: string) => String(workerEnv[name] ?? processEnv[name] ?? "");
   return {
-    supabaseUrl: (value("SUPABASE_URL") || value("VITE_SUPABASE_URL")).replace(/\\/$/, ""),
+    supabaseUrl: (value("SUPABASE_URL") || value("VITE_SUPABASE_URL")).replace(/\\/+$/, ""),
     anonKey: value("SUPABASE_ANON_KEY") || value("SUPABASE_PUBLISHABLE_KEY") || value("VITE_SUPABASE_ANON_KEY") || value("VITE_SUPABASE_PUBLISHABLE_KEY"),
     serviceKey: value("SUPABASE_SERVICE_ROLE_KEY"),
     cloudflareAccountId: value("CLOUDFLARE_ACCOUNT_ID"),
