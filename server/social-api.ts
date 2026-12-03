@@ -1,4 +1,4 @@
-const env = (globalThis as any).process?.env || {};
+const processEnv = (globalThis as any).process?.env || {};
 
 export type ApiUser = { id: string; email?: string };
 
@@ -15,22 +15,25 @@ export function methodOnly(req: any, res: any, method: string) {
   return false;
 }
 
-export function getConfig() {
+/** Cloudflare Worker bindings are passed to handlers as the third argument. */
+export function getConfig(workerEnv: Record<string, unknown> = {}) {
+  const env = { ...processEnv, ...workerEnv } as Record<string, unknown>;
+  const value = (name: string) => String(env[name] || "");
   return {
-    supabaseUrl: String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
-    anonKey: String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || ""),
-    serviceKey: String(env.SUPABASE_SERVICE_ROLE_KEY || ""),
-    cloudflareAccountId: String(env.CLOUDFLARE_ACCOUNT_ID || ""),
-    cloudflareToken: String(env.CLOUDFLARE_STREAM_TOKEN || ""),
-    supportEmail: String(env.NEXUS_SUPPORT_EMAIL || "schoolershubit5@gmail.com"),
-    privacyEmail: String(env.NEXUS_PRIVACY_EMAIL || "")
+    supabaseUrl: (value("SUPABASE_URL") || value("VITE_SUPABASE_URL")).replace(/\\/$/, ""),
+    anonKey: value("SUPABASE_ANON_KEY") || value("SUPABASE_PUBLISHABLE_KEY") || value("VITE_SUPABASE_ANON_KEY") || value("VITE_SUPABASE_PUBLISHABLE_KEY"),
+    serviceKey: value("SUPABASE_SERVICE_ROLE_KEY"),
+    cloudflareAccountId: value("CLOUDFLARE_ACCOUNT_ID"),
+    cloudflareToken: value("CLOUDFLARE_STREAM_TOKEN"),
+    supportEmail: value("NEXUS_SUPPORT_EMAIL") || "schoolershubit5@gmail.com",
+    privacyEmail: value("NEXUS_PRIVACY_EMAIL")
   };
 }
 
 export async function authenticate(req: any): Promise<ApiUser | null> {
   const config = getConfig();
   const header = String(req.headers?.authorization || "");
-  const token = header.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = header.match(/^Bearer\\s+(.+)$/i)?.[1];
   if (!token || !config.supabaseUrl || !config.anonKey) return null;
   const response = await fetch(config.supabaseUrl + "/auth/v1/user", {
     headers: { apikey: config.anonKey, Authorization: "Bearer " + token }
@@ -79,7 +82,7 @@ export async function cloudflareRequest(path: string, init: RequestInit = {}) {
 }
 
 export function getBearer(req: any) {
-  return String(req.headers?.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1] || "";
+  return String(req.headers?.authorization || "").match(/^Bearer\\s+(.+)$/i)?.[1] || "";
 }
 
 export function cleanError(error: unknown) {
