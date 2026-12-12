@@ -25,23 +25,64 @@ export function AuthGate({ children }: Props) {
   const [deletionMessage, setDeletionMessage] = useState("");
 
   useEffect(() => {
-    if (!supabase) { setReady(true); return; }
+    const client = supabase;
+    if (!client) { setReady(true); return; }
     let alive = true;
-    supabase.auth.getSession().then(({ data, error }) => {
+
+    // Listen before restoring the session so a fast OAuth callback cannot be missed.
+    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
-      setSignedIn(Boolean(data.session));
-      if (error) setMessage(error.message);
-    }).catch((error: unknown) => {
-      if (!alive) return;
-      setMessage(error instanceof Error ? error.message : "Couldn't check your saved session. You can still continue as a guest.");
-    }).finally(() => {
-      if (alive) setReady(true);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setSignedIn(Boolean(session));
-      if (session) { localStorage.removeItem("nexus-guest-mode"); setGuest(false); }
+      if (session) {
+        localStorage.removeItem("nexus-guest-mode");
+        setGuest(false);
+      }
     });
-    return () => { alive = false; data.subscription.unsubscribe(); };
+
+    const restoreSession = async () => {
+      try {
+        const callbackUrl = new URL(window.location.href);
+        const oauthCode = callbackUrl.searchParams.get("code");
+        const callbackError = callbackUrl.searchParams.get("error_description")
+          || callbackUrl.searchParams.get("error");
+
+        // Handle the PKCE callback explicitly and keep the login screen hidden until it finishes.
+        if (oauthCode) {
+          const { data, error } = await client.auth.exchangeCodeForSession(oauthCode);
+          if (error) throw error;
+          if (alive) setSignedIn(Boolean(data.session));
+          callbackUrl.searchParams.delete("code");
+          callbackUrl.searchParams.delete("state");
+          callbackUrl.searchParams.delete("error");
+          callbackUrl.searchParams.delete("error_description");
+          callbackUrl.searchParams.delete("error_code");
+          window.history.replaceState(window.history.state, "", callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+        } else if (callbackError) {
+          if (alive) setMessage(callbackError);
+          callbackUrl.searchParams.delete("error");
+          callbackUrl.searchParams.delete("error_description");
+          callbackUrl.searchParams.delete("error_code");
+          window.history.replaceState(window.history.state, "", callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+        }
+
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        if (alive) setSignedIn(Boolean(data.session));
+      } catch (error) {
+        if (alive) {
+          setMessage(error instanceof Error
+            ? error.message
+            : "NEXUS couldn't restore your Google sign-in. Please try signing in again.");
+          const { data } = await client.auth.getSession();
+          if (alive) setSignedIn(Boolean(data.session));
+        }
+      } finally {
+        if (alive) setReady(true);
+      }
+    };
+
+    void restoreSession();
+    return () => { alive = false; authListener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
