@@ -25,11 +25,12 @@ export function AuthGate({ children }: Props) {
   const [deletionMessage, setDeletionMessage] = useState("");
 
   useEffect(() => {
-    if (!supabase) { setReady(true); return; }
+    const client = supabase;
+    if (!client) { setReady(true); return; }
     let alive = true;
 
     // Listen before restoring the session so a fast OAuth callback cannot be missed.
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
       setSignedIn(Boolean(session));
       if (session) {
@@ -47,7 +48,7 @@ export function AuthGate({ children }: Props) {
 
         // Handle the PKCE callback explicitly and keep the login screen hidden until it finishes.
         if (oauthCode) {
-          const { data, error } = await supabase.auth.exchangeCodeForSession(oauthCode);
+          const { data, error } = await client.auth.exchangeCodeForSession(oauthCode);
           if (error) throw error;
           if (alive) setSignedIn(Boolean(data.session));
           callbackUrl.searchParams.delete("code");
@@ -64,7 +65,7 @@ export function AuthGate({ children }: Props) {
           window.history.replaceState(window.history.state, "", callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
         }
 
-        const { data, error } = await supabase.auth.getSession();
+        const { data, error } = await client.auth.getSession();
         if (error) throw error;
         if (alive) setSignedIn(Boolean(data.session));
       } catch (error) {
@@ -72,7 +73,7 @@ export function AuthGate({ children }: Props) {
           setMessage(error instanceof Error
             ? error.message
             : "NEXUS couldn't restore your Google sign-in. Please try signing in again.");
-          const { data } = await supabase.auth.getSession();
+          const { data } = await client.auth.getSession();
           if (alive) setSignedIn(Boolean(data.session));
         }
       } finally {
