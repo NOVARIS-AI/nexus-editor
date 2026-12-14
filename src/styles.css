@@ -14768,3 +14768,65 @@ body > .nexus-mobile-tool-sheet .nexus-creative-art > i {
 .nexus-video-audio-controls label{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;font-size:10px;color:var(--muted,#a6a6b5)}
 .nexus-video-audio-controls input{flex:1;min-width:90px;accent-color:#9b87ff}
 .nexus-video-audio-controls button{padding:6px 10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.06);color:var(--text,#fff);font-size:10px}
+
+
+/* Compact mobile speed editor: reduce panel height and control sizing. */
+@media (max-width:760px) {
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor,
+  .editor-bottom-tools .nexus-speed-editor {
+    padding:7px 9px!important;
+    margin:4px 0!important;
+    gap:6px!important;
+    max-height:116px!important;
+    overflow-y:auto!important;
+    border-radius:10px!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor .nexus-speed-mode-tabs,
+  .editor-bottom-tools .nexus-speed-editor .nexus-speed-mode-tabs {
+    gap:5px!important;
+    margin:0!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor .nexus-speed-mode-tabs button,
+  .editor-bottom-tools .nexus-speed-editor .nexus-speed-mode-tabs button {
+    min-height:27px!important;
+    padding:4px 9px!important;
+    font-size:10px!important;
+    border-radius:7px!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor label,
+  .editor-bottom-tools .nexus-speed-editor label {
+    gap:3px!important;
+    margin:2px 0!important;
+    font-size:10px!important;
+    line-height:1.2!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor label b,
+  .editor-bottom-tools .nexus-speed-editor label b {
+    font-size:10px!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor input[type="range"],
+  .editor-bottom-tools .nexus-speed-editor input[type="range"] {
+    height:18px!important;
+    min-height:18px!important;
+    margin:1px 0!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor .nexus-capcut-pills,
+  .editor-bottom-tools .nexus-speed-editor .nexus-capcut-pills {
+    gap:4px!important;
+    margin:2px 0!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor .nexus-capcut-pills button,
+  .editor-bottom-tools .nexus-speed-editor .nexus-capcut-pills button {
+    min-width:0!important;
+    min-height:25px!important;
+    padding:3px 7px!important;
+    font-size:9px!important;
+    line-height:1!important;
+    border-radius:7px!important;
+  }
+  body > .nexus-mobile-tool-sheet .nexus-speed-editor small,
+  .editor-bottom-tools .nexus-speed-editor small {
+    font-size:9px!important;
+    line-height:1.2!important;
+  }
+}
