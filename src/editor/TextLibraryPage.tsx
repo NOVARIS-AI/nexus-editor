@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Star, SlidersHorizontal, Sparkles, Type, Layers3, Captions, WandSparkles, Zap, Shapes, Image, ChevronRight, X, Check } from "lucide-react";
 import "./text-library.css";
 
@@ -15,6 +15,29 @@ const fontGroups: Record<string, string[]> = {
   Luxury: ["Didot","Bodoni","Marcellus","Rosarivo","Belleza","Tenor Sans","Cormorant","Abril Fatface"],
   "Cartoon & Fun": ["Baloo","Fredoka","Luckiest Guy","Bangers","Sniglet","Chewy","Bubblegum Sans","Jua"]
 };
+
+const googleFontAliases: Record<string, string> = {
+  "Source Sans Pro": "Source Sans 3", "M PLUS Rounded": "M PLUS Rounded 1c",
+  "Gentium Book Plus": "Gentium Plus", "Baloo": "Baloo 2",
+  "Cormorant": "Cormorant Garamond", "Bodoni": "Bodoni Moda",
+  "Didot": "Bodoni Moda", "Trajan Pro": "Cinzel"
+};
+const googleFontFamilies = new Set([
+  "Inter","Poppins","Montserrat","Outfit","Manrope","DM Sans","Urbanist","Plus Jakarta Sans","Figtree","Sora","Instrument Sans",
+  "Roboto","Open Sans","Lato","Nunito","Raleway","Work Sans","Mulish","Cabin","Assistant","Source Sans 3","Noto Sans","Hind","Karla","Maven Pro","Rubik","M PLUS Rounded 1c","Arimo","Catamaran","Heebo","Questrial",
+  "Merriweather","Lora","Playfair Display","Libre Baskerville","Arvo","Domine","Spectral","Cardo","EB Garamond","Crimson Text","Cormorant Garamond","Gentium Plus","Alegreya",
+  "Pacifico","Dancing Script","Great Vibes","Caveat","Satisfy","Sacramento","Allura","Alex Brush","Yellowtail","Kaushan Script","Cookie","Marck Script","Parisienne","Indie Flower","Shadows Into Light",
+  "Bebas Neue","Anton","Oswald","Barlow Condensed","Archivo Black","Alfa Slab One","Changa One","Passion One","Bungee","Staatliches","Russo One","Black Han Sans",
+  "Cinzel","Cinzel Decorative","DM Serif Display","Bellefair","Forum","Prata","Vidaloka","Bodoni Moda","Cormorant SC",
+  "Orbitron","Audiowide","Teko","Exo","Oxanium","Rajdhani","Quantico","Aldrich","Chakra Petch","Black Ops One",
+  "Space Grotesk","Space Mono","Electrolize","Michroma","Syncopate","Tomorrow","Major Mono Display","Jura","Zen Dots","Exo 2",
+  "Marcellus","Rosarivo","Belleza","Tenor Sans","Abril Fatface","Fredoka","Luckiest Guy","Bangers","Sniglet","Chewy","Bubblegum Sans","Jua"
+]);
+const fontFamilyFor = (name: string) => googleFontAliases[name] || (googleFontFamilies.has(name) ? name : name);
+const fontSourceFor = (name: string) => googleFontAliases[name]
+  ? "Google Fonts alternative"
+  : googleFontFamilies.has(name) ? "Google Fonts" : "Device font / fallback";
+
 const templateGroups: Record<string, string[]> = {
   "Social Media": ["Viral Hook","Story Announcement","Reels Cover","TikTok Title","Instagram Quote","New Post Alert","Follow Reminder","Comment Prompt","Swipe Up","Trending Now","Daily Vlog","Creator Intro","Challenge Accepted","Before & After","Get Ready With Me","Photo Dump","Weekend Recap","Mini Tutorial","Reaction Clip","Link In Bio","New Episode","Q&A Time","Behind The Scenes","Community Update","Save This Post"],
   YouTube: ["Subscribe Banner","New Video","Channel Intro","Video Chapters","Thumbnail Impact","Like & Comment","Coming Up Next","New Series","Creator Milestone","Live Now","Stream Starting","Episode Title","Review Card","Top 5 List","Tutorial Cover","Reaction Title","Channel Update","End Screen","Watch Next","Premiere Tonight","Big Reveal","YouTube Shorts","Podcast Episode","Unboxing","Thank You"],
@@ -65,8 +88,19 @@ export default function TextLibraryPage() {
   const [favorites,setFavorites] = useState<string[]>([]);
   const [showFavorites,setShowFavorites] = useState(false);
   const [selected,setSelected] = useState<LibraryItem|null>(null);
-  const [previewText,setPreviewText] = useState("YOUR TEXT HERE");
   const groups = groupsFor(activeSection);
+  useEffect(() => {
+    const id = "nexus-text-library-google-fonts";
+    if (document.getElementById(id)) return;
+    const href = "https://fonts.googleapis.com/css2?" +
+      [...googleFontFamilies].map((family) => "family=" + encodeURIComponent(family)).join("&") +
+      "&display=swap";
+    const link = document.createElement("link");
+    link.id = id;
+    link.rel = "stylesheet";
+    link.href = href;
+    document.head.appendChild(link);
+  }, []);
   const items = useMemo(() => Object.entries(groups).flatMap(([category,names])=>names.map(name=>({name,category,description:itemDescription(name,activeSection)}))).filter(item=>(activeCategory==="All"||item.category===activeCategory)&&(showFavorites?favorites.includes(activeSection+":"+item.name):true)&&item.name.toLowerCase().includes(query.toLowerCase())),[groups,activeCategory,activeSection,query,showFavorites,favorites]);
   const categories = ["All",...Object.keys(groups)];
   const toggleFavorite = (item:LibraryItem) => { const key=activeSection+":"+item.name; setFavorites(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]); };
@@ -77,11 +111,10 @@ export default function TextLibraryPage() {
       <aside className="text-library-sidebar" aria-label="Text library categories">{sections.map(section=>{const Icon=section.icon;return <button key={section.id} className={activeSection===section.id?"active":""} onClick={()=>{setActiveSection(section.id);setActiveCategory("All");setShowFavorites(false);}}><Icon size={17}/><span>{section.label}</span><ChevronRight size={14}/></button>})}</aside>
       <div className="text-library-content"><div className="text-library-section-head"><div><h2>{sections.find(s=>s.id===activeSection)?.label}</h2><p>{sections.find(s=>s.id===activeSection)?.description}</p></div><span>{items.length} results</span></div>
         <div className="text-library-categories">{categories.map(category=><button key={category} className={activeCategory===category?"active":""} onClick={()=>setActiveCategory(category)}>{category}</button>)}</div>
-        {activeSection==="fonts"&&<div className="text-library-preview-input"><label>Live type preview</label><input value={previewText} onChange={e=>setPreviewText(e.target.value)} maxLength={64}/></div>}
-        <div className="text-library-grid">{items.map((item,index)=>{const favorite=favorites.includes(activeSection+":"+item.name);return <article className={"text-library-card "+(activeSection==="fonts"?"font-card":"")} key={item.category+item.name}><button className="text-library-favorite" onClick={()=>toggleFavorite(item)} aria-label={favorite?"Remove favorite":"Add favorite"}><Star size={15} fill={favorite?"currentColor":"none"}/></button><button className="text-library-card-open" onClick={()=>setSelected(item)}><div className={"text-library-art art-"+(index%8)}>{activeSection==="fonts"?<span style={{fontFamily:item.name==="Georgia"?"Georgia,serif":item.name==="Times New Roman"?"'Times New Roman',serif": "inherit"}}>{previewText||"Aa Bb 123"}</span>:<><small>{item.category.toUpperCase()}</small><strong>{item.name}</strong></>}</div><div className="text-library-card-meta"><b>{item.name}</b><span>{item.category}</span></div></button></article>})}</div>
+        <div className="text-library-grid">{items.map((item,index)=>{const favorite=favorites.includes(activeSection+":"+item.name);return <article className={"text-library-card "+(activeSection==="fonts"?"font-card":"")} key={item.category+item.name}><button className="text-library-favorite" onClick={()=>toggleFavorite(item)} aria-label={favorite?"Remove favorite":"Add favorite"}><Star size={15} fill={favorite?"currentColor":"none"}/></button><button className="text-library-card-open" onClick={()=>setSelected(item)}><div className={"text-library-art art-"+(index%8)}>{activeSection==="fonts"?<span style={{fontFamily:'"' + fontFamilyFor(item.name) + '", serif'}}>Aa Bb 0123</span>:<><small>{item.category.toUpperCase()}</small><strong>{item.name}</strong></>}</div><div className="text-library-card-meta"><b>{item.name}</b><span>{activeSection==="fonts"?fontSourceFor(item.name):item.category}</span></div></button></article>})}</div>
         {items.length===0&&<div className="text-library-empty"><Search size={26}/><b>No matching assets</b><span>Try another search or category.</span><button onClick={()=>{setQuery("");setActiveCategory("All");setShowFavorites(false);}}>Clear filters</button></div>}
       </div>
     </div>
-    {selected&&<div className="text-library-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="text-library-modal" role="dialog" aria-modal="true" aria-label={selected.name+" details"} onClick={e=>e.stopPropagation()}><button className="text-library-modal-close" onClick={()=>setSelected(null)} aria-label="Close details"><X size={18}/></button><div className="eyebrow">LIBRARY ITEM</div><h2>{selected.name}</h2><p>{selected.description}</p><div className="text-library-modal-preview">{activeSection==="fonts"?previewText:selected.name}</div><div className="text-library-modal-actions"><button className="text-library-secondary" onClick={()=>toggleFavorite(selected)}><Star size={15}/> {favorites.includes(activeSection+":"+selected.name)?"Saved":"Save favorite"}</button><button className="text-library-primary" onClick={()=>setSelected(null)}><Check size={15}/> Done</button></div><small className="text-library-modal-note">Standalone library preview. Editor application and timeline linking will be added in the next integration stage.</small></section></div>}
+    {selected&&<div className="text-library-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="text-library-modal" role="dialog" aria-modal="true" aria-label={selected.name+" details"} onClick={e=>e.stopPropagation()}><button className="text-library-modal-close" onClick={()=>setSelected(null)} aria-label="Close details"><X size={18}/></button><div className="eyebrow">LIBRARY ITEM</div><h2>{selected.name}</h2><p>{selected.description}</p><div className="text-library-modal-preview" style={activeSection==="fonts"?{fontFamily:'"' + fontFamilyFor(selected.name) + '", serif'}:undefined}>{activeSection==="fonts"?"Aa Bb 0123":selected.name}</div><div className="text-library-modal-actions"><button className="text-library-secondary" onClick={()=>toggleFavorite(selected)}><Star size={15}/> {favorites.includes(activeSection+":"+selected.name)?"Saved":"Save favorite"}</button><button className="text-library-primary" onClick={()=>setSelected(null)}><Check size={15}/> Done</button></div><small className="text-library-modal-note">{activeSection==="fonts"?fontSourceFor(selected.name)+" · Font catalogue entry. Interactive text editing and live canvas preview belong in the editor.":"Library catalogue item. Application to a project will be connected to the editor in a later integration stage."}</small></section></div>}
   </section>;
 }
