@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 export type TextEffectControls = {
   intensity?: number;
   blur?: number;
@@ -7,19 +8,7 @@ export type TextEffectControls = {
   secondaryColor?: string;
   opacity?: number;
 };
-export type TextEffectStyle = {
-  color: string;
-  backgroundImage?: string;
-  textShadow?: string;
-  filter?: string;
-  WebkitTextStroke?: string;
-  backgroundClip?: string;
-  WebkitBackgroundClip?: string;
-  WebkitTextFillColor?: string;
-  transform?: string;
-  opacity: number;
-  paintOrder?: string;
-};
+export type TextEffectStyle = CSSProperties;
 
 const clamp = (value: number, min: number, max: number, fallback: number) =>
   Math.min(max, Math.max(min, Number.isFinite(value) ? value : fallback));
