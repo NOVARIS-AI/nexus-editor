@@ -37,6 +37,9 @@ class TextLayer {
     this.glow = true,
     this.shadow = true,
     this.bold = true,
+    this.fontFamily = "Arial",
+    this.opacity = 1,
+    this.letterSpacing = 1.2,
   });
 
   final String id;
@@ -49,6 +52,9 @@ class TextLayer {
   bool glow;
   bool shadow;
   bool bold;
+  String fontFamily;
+  double opacity;
+  double letterSpacing;
 }
 
 class TextStudioScreen extends StatefulWidget {
@@ -216,12 +222,13 @@ UNFORGETTABLE'),
                     layer.text,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: layer.color,
+                      color: layer.color.withOpacity(layer.opacity),
+                      fontFamily: layer.fontFamily,
                       fontSize: layer.fontSize,
                       fontWeight:
                           layer.bold ? FontWeight.w900 : FontWeight.w500,
                       height: 1.02,
-                      letterSpacing: 1.2,
+                      letterSpacing: layer.letterSpacing,
                       shadows: shadows,
                     ),
                   ),
@@ -517,6 +524,64 @@ UNFORGETTABLE'),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: selected.fontFamily,
+                        decoration: const InputDecoration(
+                          labelText: 'Font family',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Arial', child: Text('Arial')),
+                          DropdownMenuItem(value: 'Georgia', child: Text('Georgia')),
+                          DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman')),
+                          DropdownMenuItem(value: 'Courier New', child: Text('Courier New')),
+                          DropdownMenuItem(value: 'Verdana', child: Text('Verdana')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => selected.fontFamily = value);
+                        },
+                      ),
+                      Row(
+                        children: [
+                          const Text('Opacity', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                          Expanded(
+                            child: Slider(
+                              min: 0.1,
+                              max: 1,
+                              value: selected.opacity.clamp(0.1, 1).toDouble(),
+                              onChanged: (value) => setState(() => selected.opacity = value),
+                            ),
+                          ),
+                          Text('${(selected.opacity * 100).round()}%',
+                              style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          const Text('Spacing', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                          Expanded(
+                            child: Slider(
+                              min: -1,
+                              max: 8,
+                              value: selected.letterSpacing.clamp(-1, 8).toDouble(),
+                              onChanged: (value) => setState(() => selected.letterSpacing = value),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() {
+                            _layers.removeWhere((layer) => layer.id == selected.id);
+                            _selectedId = _layers.isEmpty ? '' : _layers.last.id;
+                          }),
+                          icon: const Icon(Icons.delete_outline, size: 17),
+                          label: const Text('Delete layer'),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
