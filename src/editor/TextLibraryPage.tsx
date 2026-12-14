@@ -58,12 +58,93 @@ const templateGroups: Record<string, string[]> = {
   "Tech & Startup": ["Startup Launch","Product Update","App Feature","Tech News","Innovation","Coming Soon","Build In Public","Roadmap","Version Update","New Feature","AI Explained","Product Demo","Launch Day","Founder Story","Beta Access","Tech Talk","Digital Future","Our Platform","How It Works","Release Notes","Team Vision","Product Tour","What's New","Future Ready","Behind The Build"],
   "Memes & Fun": ["Bruh Moment","Plot Twist","Wait For It","No Way","Expectation vs Reality","POV","That Feeling","Big Mood","Me Every Time","Relatable","Certified Classic","Unexpected","Main Character","It's Giving","One More Time","The Audacity","Say Less","Hold Up","Instant Regret","We Move","Mood Today","Tell Me Why","Not Again","Absolutely Not","Mic Drop"]
 };
-const presetNames = ["Viral Hook","TikTok Classic","MrBeast Inspired","Reels Premium","Startup Launch","Movie Title","Victory Royale","Cyberpunk","Album Cover","Gold Luxury","Clean Creator","Bold Impact","Neon Pop","Soft Editorial","Minimal Quote","Sports Hype","Podcast Cover","Wedding Elegance","Retro Wave","Glitch Title","Pastel Dream","Breaking News","Karaoke Highlight","Documentary","Luxury Serif","Comic Burst","Tech Grid","Horror Title","Anime Intro","Motivation Reel"];
-const captionNames = ["TikTok Classic","TikTok Bold","TikTok Pop","TikTok Neon","Instagram Minimal","Vlogger Clean","Podcast Clean","Esports Pro","Netflix Style","Corporate Clean","Karaoke Modern","Educational Basic","Kinetic Captions","Luxury Gold","Word Highlight","Speaker Color","Minimal Lower Third","Bold Center","Soft Subtitle","Creator Pop","Cinematic Subtle","Music Bounce","Gaming Impact","Clean Transcript","High Contrast"];
-const animationNames = ["Fade In","Soft Fade In","Fast Fade In","Blur Fade In","Bright Fade","Zoom In","Zoom Center","Zoom Burst","Smooth Zoom","Elastic Zoom","Slide Left","Slide Right","Slide Up","Slide Down","Bounce In","Pop In","Typewriter","Word Reveal","Character Reveal","Rotate In","Flip In","Rise In","Drop In","Wipe In","Glow In","Fade Out","Zoom Out","Slide Out Left","Slide Out Right","Bounce Exit","Pop Exit","Rotate Exit","Dissolve Out","Blur Out","Shrink Out","Float Loop","Pulse Loop","Glow Pulse","Flicker Loop","Wave Loop","Heartbeat","Neon Blink","Color Shift","Drift","Shake","Swing","Social Pop","Caption Karaoke","Word Stagger","Gaming Glitch","Cinematic Sweep","Combo Reveal"];
-const effectNames = ["Soft Glow","Neon Glow","Outer Glow","Inner Glow","Double Outline","Bold Stroke","Drop Shadow","Long Shadow","Soft Shadow","Sunrise Gradient","Ocean Gradient","Metallic Gold","Chrome","Rose Gold","Frosted Glass","Liquid Glass","Extrude","3D Depth","RGB Split","Digital Glitch","Fire Text","Frozen Text","Electric Arc","Sparkles","Hologram","Matrix Code","Smoke Text","Ink Splash","Liquid Morph","Prism Shine","Bevel","Emboss","Color Fill","Gradient Stroke","Retro Print"];
-const backgroundNames = ["Solid","Linear Gradient","Radial Gradient","Sunset Blend","Aurora Blend","Frosted Glass","Neon Panel","Dark Card","Light Card","Rounded Label","Speech Bubble","Glow Box","Tag Label","Highlight Marker","Metallic Plate","Soft Blur","Grid Tech","Gaming HUD","Luxury Marble","Paper Texture"];
-const aiFontNames = ["Luxury Fashion","Football Highlight","Horror Movie","Wedding Invitation","Cartoon Kids","Cyberpunk","Anime Intro","Gaming Stream","Motivation Reel","Podcast Cover","Business Promotion","Travel Vlog","Technology Startup","Rap Music Video","Cinematic Trailer"];
+const makeVariants = (styles: string[], treatments: string[]) =>
+  styles.flatMap((style) => treatments.map((treatment) => `${style} ${treatment}`));
+const presetGroups: Record<string,string[]> = {
+  Trending: makeVariants(["Viral Hook","Creator Spotlight","Bold Quote","Fast Reveal","Daily Story"],["Impact","Motion","Gradient","Clean","Premium","Glow","Editorial","Pop","Minimal","Dynamic"]),
+  TikTok: makeVariants(["TikTok","Short-form","Trend","POV","Challenge"],["Classic","Bold","Neon","Kinetic","Punchy","Soft","Creator","Glitch","Pop","Clean"]),
+  YouTube: makeVariants(["YouTube","Thumbnail","Channel","Subscribe","Video Launch"],["Impact","Bold","Clean","Gaming","Creator","Premium","Retro","Neon","Minimal","Dynamic"]),
+  Instagram: makeVariants(["Instagram","Reels","Story","Carousel","Creator"],["Editorial","Pastel","Luxury","Minimal","Bold","Soft","Neon","Clean","Gradient","Modern"]),
+  Business: makeVariants(["Startup","Product","Corporate","Brand","Business"],["Launch","Modern","Clean","Premium","Minimal","Bold","Editorial","Trust","Gradient","Spotlight"]),
+  Cinematic: makeVariants(["Movie","Trailer","Documentary","Drama","Series"],["Title","Opening","Dark","Epic","Minimal","Vintage","Mystery","Prestige","Soft","Finale"]),
+  Gaming: makeVariants(["Esports","Victory","Player","Tournament","Gaming"],["Neon","HUD","Glitch","Impact","Rank","Cyber","Arena","Retro","Boss","MVP"]),
+  Futuristic: makeVariants(["Cyber","Holographic","Digital","Tech","Future"],["Grid","Chrome","Beam","Glitch","Glass","Pulse","Prism","Matrix","Circuit","Neon"]),
+  Music: makeVariants(["Album","Single","Artist","Concert","Mixtape"],["Cover","Release","Tour","Studio","Neon","Retro","Luxury","Minimal","Wave","Spotlight"]),
+  Premium: makeVariants(["Luxury","Elegant","Signature","Prestige","Classic"],["Gold","Serif","Editorial","Black","Pearl","Marble","Silk","Minimal","Royal","Modern"])
+};
+const captionGroups: Record<string,string[]> = {
+  Social: makeVariants(["Social","Reels","Shorts","Story","Creator"],["Bold","Pop","Neon","Minimal","Karaoke","Word Highlight","Clean","Bounce","Gradient","Compact"]),
+  Creator: makeVariants(["Vlogger","Streamer","Influencer","Daily Creator","Lifestyle"],["Clean","Bold","Soft","Kinetic","Pop","Highlight","Minimal","Stacked","Lower Third","Dynamic"]),
+  Podcast: makeVariants(["Podcast","Interview","Guest","Host","Conversation"],["Clean","Speaker Color","Quote","Lower Third","Dual Speaker","Minimal","Studio","Highlight","Transcript","Premium"]),
+  Gaming: makeVariants(["Esports","Gameplay","Streamer","Victory","Tournament"],["Impact","Neon","Combo","Karaoke","Glitch","HUD","Word Pop","Scoreboard","Bold","Compact"]),
+  Cinematic: makeVariants(["Film","Documentary","Trailer","Drama","Series"],["Subtle","Serif","Lower Third","Letterbox","Soft","Prestige","Minimal","Dialogue","Chapter","Classic"]),
+  Business: makeVariants(["Corporate","Presentation","Training","Brand","Executive"],["Clean","Accessible","Speaker","Minimal","Lower Third","Highlight","Transcript","Modern","Formal","Compact"]),
+  Music: makeVariants(["Karaoke","Lyrics","Music Video","Sing Along","Live Music"],["Word Bounce","Neon","Highlight","Rhythm","Duet","Glow","Pop","Wave","Bold","Clean"]),
+  Education: makeVariants(["Lesson","Lecture","Tutorial","Study","Explainer"],["Readable","Highlight","Step-by-Step","Speaker","Keyword","Clean","Accessible","Minimal","Quiz","Transcript"]),
+  Trending: makeVariants(["Kinetic","Viral","Punchy","Fast","Expressive"],["Word Pop","Bounce","Scale","Color Shift","Karaoke","Stagger","Flash","Highlight","Rhythm","Impact"]),
+  Premium: makeVariants(["Luxury","Editorial","Prestige","Signature","Elegant"],["Serif","Gold","Minimal","Soft","Pearl","Classic","Refined","Studio","Monochrome","Modern"])
+};
+const animationGroups: Record<string,string[]> = {
+  In: makeVariants(["Fade","Rise","Slide","Zoom","Pop","Bounce","Blur","Wipe"],["In","In Soft","In Fast","In Smooth","In Elastic"]),
+  Out: makeVariants(["Fade","Drop","Slide","Zoom","Shrink","Dissolve","Blur","Wipe"],["Out","Out Soft","Out Fast","Out Smooth","Out Elastic"]),
+  Loop: makeVariants(["Float","Pulse","Glow","Flicker","Wave","Drift","Heartbeat","Swing"],["Loop","Loop Soft","Loop Fast","Loop Smooth","Loop Elastic"]),
+  "Social Media": makeVariants(["Word Pop","Caption Bounce","Karaoke","Typewriter","Sticker Pop","Beat Sync","Color Pulse","Quick Reveal"],["Motion","Sequence","Stagger","Burst","Flow"]),
+  "Gaming & Cinematic": makeVariants(["Glitch","HUD Scan","Cinematic Sweep","Power Up","Hologram","Impact","Digital Warp","Epic Reveal"],["Motion","Sequence","Stagger","Burst","Flow"])
+};
+const effectGroups: Record<string,string[]> = {
+  Glow: makeVariants(["Soft Glow","Neon Glow","Outer Glow","Inner Glow","Pulse Glow"],["Subtle","Bright","Color","Wide","Focused","Dual","Ambient","Edge","Halo","Animated","Soft Edge","High Intensity","Diffused","Tight","Bloom"]),
+  "Outline & Stroke": makeVariants(["Outline","Double Outline","Bold Stroke","Gradient Stroke","Hand Drawn"],["Thin","Medium","Thick","Soft","Sharp","Dual Color","Offset","Dashed","Rounded","Neon","Contrast","Editorial","Shadowed","Layered","Animated"]),
+  Shadow: makeVariants(["Drop Shadow","Long Shadow","Soft Shadow","Hard Shadow","Cast Shadow"],["Subtle","Deep","Offset","Wide","Tight","Ambient","Directional","Layered","Colored","Blurred","Sharp","Floating","Perspective","Dual","Grounded"]),
+  Gradient: makeVariants(["Sunrise","Ocean","Aurora","Sunset","Candy"],["Gradient","Blend","Mesh","Linear","Radial","Duotone","Pastel","Vibrant","Muted","Metallic","Prism","Soft","Contrast","Spectrum","Animated"]),
+  Metallic: makeVariants(["Gold","Chrome","Silver","Copper","Rose Gold"],["Metallic","Brushed","Polished","Foil","Liquid","Satin","Mirror","Antique","Champagne","Holographic","Embossed","Textured","Soft","Bright","Dark"]),
+  Glass: makeVariants(["Frosted Glass","Liquid Glass","Crystal","Tinted Glass","Prism Glass"],["Surface","Panel","Edge","Blur","Glow","Clear","Soft","Reflective","Iridescent","Translucent","Bevel","Layered","Cool","Warm","Premium"]),
+  "3D Depth": makeVariants(["Extrude","3D Depth","Bevel","Emboss","Perspective"],["Soft","Deep","Isometric","Rounded","Sharp","Metallic","Shadowed","Layered","Raised","Inset","Tilted","Floating","Solid","Glass","Animated"]),
+  Glitch: makeVariants(["RGB Split","Digital Glitch","Pixel Sort","Signal Break","Scanline"],["Subtle","Heavy","Horizontal","Vertical","Color","Noise","Block","Data","Analog","Neon","Flicker","Distortion","Wave","Tear","Pulse"]),
+  "Fire & Energy": makeVariants(["Fire Text","Electric Arc","Lightning","Plasma","Energy Core"],["Glow","Flame","Spark","Surge","Pulse","Trail","Burst","Edge","Wave","Charge","Ember","Flash","Flow","Beam","Impact"]),
+  "Ice & Water": makeVariants(["Frozen Text","Ice Crystal","Water Ripple","Liquid Morph","Frost"],["Surface","Edge","Glow","Drip","Wave","Shatter","Mist","Flow","Crystal","Splash","Soft","Deep","Prism","Clear","Animated"])
+};
+const backgroundGroups: Record<string,string[]> = {
+  Solid: makeVariants(["Midnight","Ivory","Slate","Charcoal","Lavender"],["Solid","Matte"]),
+  Gradient: makeVariants(["Sunset","Aurora","Ocean","Dawn","Twilight"],["Linear","Radial"]),
+  Glass: makeVariants(["Frosted","Liquid","Crystal","Smoked","Pearl"],["Glass","Panel"]),
+  Neon: makeVariants(["Cyber","Electric","Violet","Aqua","Laser"],["Neon","Glow"]),
+  Corporate: makeVariants(["Clean","Executive","Studio","Minimal","Brand"],["Card","Panel"]),
+  Gaming: makeVariants(["Arena","HUD","Esports","Pixel","Cyber"],["Grid","Backdrop"]),
+  Luxury: makeVariants(["Marble","Gold","Silk","Onyx","Champagne"],["Texture","Backdrop"]),
+  Shapes: makeVariants(["Rounded","Pill","Speech","Ribbon","Label"],["Panel","Shape"]),
+  Textures: makeVariants(["Paper","Canvas","Grain","Concrete","Fabric"],["Texture","Surface"]),
+  Cinematic: makeVariants(["Film","Noir","Spotlight","Stage","Dusk"],["Backdrop","Scene"])
+};
+const aiFontGroups: Record<string,string[]> = {
+  Luxury: makeVariants(["Fashion","Jewellery","Runway","Heritage","Boutique"],["Serif","Editorial"]),
+  Gaming: makeVariants(["Esports","Battle","Arcade","Racing","Fantasy"],["Display","Title"]),
+  Cyberpunk: makeVariants(["Neon City","Synthwave","Hologram","Digital","Circuit"],["Display","Title"]),
+  Horror: makeVariants(["Haunted","Suspense","Creature","Dark Fantasy","Mystery"],["Display","Title"]),
+  Anime: makeVariants(["Shonen","Magical","Mecha","Slice of Life","Fantasy"],["Display","Title"]),
+  Music: makeVariants(["Afrobeats","Hip Hop","Amapiano","Rock","Electronic"],["Cover","Title"]),
+  Business: makeVariants(["Startup","Finance","Consulting","Technology","Corporate"],["Brand","Display"]),
+  Social: makeVariants(["Creator","Lifestyle","Viral","Beauty","Travel"],["Display","Title"]),
+  Sports: makeVariants(["Football","Basketball","Athletics","Motorsport","Fitness"],["Display","Title"]),
+  "Kids & Fun": makeVariants(["Cartoon","Toy","Adventure","Party","Storybook"],["Display","Title"])
+};
+const stickerGroups: Record<string,string[]> = {
+  Reactions: makeVariants(["Like","Love","Wow","Laugh","Celebrate","Clap","Heart","Surprise","Cool","Thinking"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Gaming: makeVariants(["GG","Victory","Level Up","MVP","Power Up","Game On","Headshot","Combo","Rank Up","Boss Fight"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Social: makeVariants(["Subscribe","Follow","Share","Comment","Save","New Post","Live Now","Link In Bio","Swipe Up","Tap Here"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Memes: makeVariants(["Bruh","Plot Twist","No Way","POV","Big Mood","Wait For It","Certified","Oops","Mic Drop","We Move"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Arrows: makeVariants(["Arrow Up","Arrow Down","Arrow Left","Arrow Right","Curved Arrow","Double Arrow","Pointer","Chevron","Loop Arrow","Target Arrow"],["Thin","Bold","Neon","Doodle","Gradient"]),
+  Shapes: makeVariants(["Circle","Star","Heart","Square","Diamond","Spark","Burst","Cloud","Underline","Highlight"],["Solid","Outline","Doodle","Neon","Gradient"]),
+  Icons: makeVariants(["Camera","Microphone","Play","Pause","Record","Bell","Calendar","Location","Music Note","Headphones"],["Solid","Outline","Doodle","Neon","Gradient"]),
+  Creator: makeVariants(["New Video","Behind The Scenes","Q&A","Podcast","Upload","Editing","Studio","Creator Mode","Thank You","New Episode"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Sports: makeVariants(["Goal","Whistle","Trophy","Medal","Football","Basketball","Runner","Scoreboard","Champion","Match Day"],["Sticker","Badge","Bubble","Pop","Outline"]),
+  Education: makeVariants(["Book","Lightbulb","Pencil","Graduation","Science","Math","Question","Idea","Checklist","Study Time"],["Sticker","Badge","Bubble","Pop","Outline"])
+};
+const presetNames = Object.values(presetGroups).flat();
+const captionNames = Object.values(captionGroups).flat();
+const animationNames = Object.values(animationGroups).flat();
+const effectNames = Object.values(effectGroups).flat();
+const backgroundNames = Object.values(backgroundGroups).flat();
+const aiFontNames = Object.values(aiFontGroups).flat();
 const sections = [
   { id:"fonts", label:"Fonts", icon:Type, description:"Type families for every visual style." },
   { id:"templates", label:"Templates", icon:Layers3, description:"Ready-made editable text compositions." },
@@ -78,15 +159,24 @@ const sections = [
 const groupsFor = (section: string): Record<string,string[]> => {
   if (section==="fonts") return fontGroups;
   if (section==="templates") return templateGroups;
-  if (section==="presets") return {Trending:presetNames.slice(0,10),TikTok:presetNames.slice(1,8),YouTube:presetNames.slice(0,8),Business:presetNames.slice(4,12),Cinematic:presetNames.slice(5,10),Gaming:presetNames.slice(6,9),Premium:presetNames.slice(8,16)};
-  if (section==="captions") return {Social:captionNames.slice(0,8),Creator:captionNames.slice(5,12),Gaming:captionNames.slice(7,14),Cinematic:captionNames.slice(8,15),Business:captionNames.slice(9,16),Music:captionNames.slice(10,18),Education:captionNames.slice(11,19),Premium:captionNames.slice(12,20)};
-  if (section==="animations") return {"In":animationNames.slice(0,24),Out:animationNames.slice(25,36),Loop:animationNames.slice(36,46),"Social & Cinematic":animationNames.slice(46)};
-  if (section==="effects") return {Glow:effectNames.slice(0,4),"Outline & Shadow":effectNames.slice(4,9),Gradient:effectNames.slice(9,12),Metallic:effectNames.slice(12,14),Glass:effectNames.slice(14,16),"3D & Glitch":effectNames.slice(16,20),"Special FX":effectNames.slice(20)};
-  if (section==="backgrounds") return {Solid:["Solid"],Gradient:["Linear Gradient","Radial Gradient","Sunset Blend","Aurora Blend"],Glass:["Frosted Glass","Liquid Glass"],Neon:["Neon Panel","Glow Box"],Corporate:["Light Card","Dark Card","Rounded Label"],Gaming:["Grid Tech","Gaming HUD"],Luxury:["Luxury Marble","Metallic Plate"],Shapes:["Speech Bubble","Tag Label","Highlight Marker"]};
-  if (section==="ai-fonts") return {"Social Media":aiFontNames.slice(0,5),Gaming:aiFontNames.slice(5,8),Business:aiFontNames.slice(9,13),Cinematic:aiFontNames.slice(13)};
-  return {Reactions:["Like","Love","Wow","Laugh","Celebrate","Fire","Clap","Star"],Creator:["Camera","Microphone","Subscribe","Record","Play","Comment","Share","Follow"],Shapes:["Arrow","Circle","Star","Heart","Speech Bubble","Underline"],Gaming:["GG","Victory","Level Up","MVP","Power Up","Game On"]};
+  if (section==="presets") return presetGroups;
+  if (section==="captions") return captionGroups;
+  if (section==="animations") return animationGroups;
+  if (section==="effects") return effectGroups;
+  if (section==="backgrounds") return backgroundGroups;
+  if (section==="ai-fonts") return aiFontGroups;
+  return stickerGroups;
 };
-const itemDescription = (name:string, section:string) => section==="fonts" ? "Font family · adjustable weight and spacing" : section==="templates" ? "Editable title layout · typography and colour settings" : section==="animations" ? "Motion preset · timing and easing controls" : section==="effects" ? "Visual treatment · adjustable intensity" : section==="captions" ? "Caption treatment · highlight and alignment options" : section==="ai-fonts" ? "Prompt style · editable output configuration" : "Text asset · customizable appearance";
+const itemDescription = (name:string, section:string) =>
+  section==="fonts" ? "Font family · adjustable weight and spacing" :
+  section==="templates" ? "Editable title layout · typography and colour settings" :
+  section==="animations" ? "Animation catalogue definition · motion family and reusable timing configuration" :
+  section==="effects" ? "Effect catalogue definition · adjustable visual treatment configuration" :
+  section==="captions" ? "Caption style definition · highlight, alignment and reading treatment" :
+  section==="ai-fonts" ? "AI typography concept · editable style direction, not a generated font file" :
+  section==="stickers" ? "Sticker catalogue concept · asset artwork is not bundled in this catalogue build" :
+  section==="backgrounds" ? "Background preset definition · surface and visual treatment" :
+  section==="presets" ? "Typography preset definition · reusable style direction" : "Text asset · customizable appearance";
 export default function TextLibraryPage() {
   const [activeSection,setActiveSection] = useState<string>("fonts");
   const [activeCategory,setActiveCategory] = useState("All");
