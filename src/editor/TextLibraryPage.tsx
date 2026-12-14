@@ -91,27 +91,42 @@ export default function TextLibraryPage() {
   const [activeSection,setActiveSection] = useState<string>("fonts");
   const [activeCategory,setActiveCategory] = useState("All");
   const [query,setQuery] = useState("");
-  const [favorites,setFavorites] = useState<string[]>([]);
+  const [favorites,setFavorites] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("nexus-text-library-favorites") || "[]") as string[]; }
+    catch { return []; }
+  });
   const [showFavorites,setShowFavorites] = useState(false);
   const [selected,setSelected] = useState<LibraryItem|null>(null);
   const groups = groupsFor(activeSection);
   useEffect(() => {
-    const id = "nexus-text-library-google-fonts";
-    if (document.getElementById(id)) return;
-    const href = "https://fonts.googleapis.com/css2?" +
-      [...googleFontFamilies].map((family) => "family=" + encodeURIComponent(family)).join("&") +
-      "&display=swap";
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.appendChild(link);
+    const families = [...googleFontFamilies];
+    // Keep each stylesheet request small and independent so one oversized URL
+    // cannot prevent the entire catalogue from loading on mobile networks.
+    for (let offset = 0; offset < families.length; offset += 18) {
+      const batch = families.slice(offset, offset + 18);
+      const id = "nexus-text-library-fonts-" + Math.floor(offset / 18);
+      if (document.getElementById(id)) continue;
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?" + batch.map((family) => "family=" + encodeURIComponent(family)).join("&") + "&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("nexus-text-library-favorites", JSON.stringify(favorites)); }
+    catch { /* Favorites remain usable for this session when storage is unavailable. */ }
+  }, [favorites]);
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setSelected(null); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
   const items = useMemo(() => Object.entries(groups).flatMap(([category,names])=>names.map(name=>({name,category,description:itemDescription(name,activeSection)}))).filter(item=>(activeCategory==="All"||item.category===activeCategory)&&(showFavorites?favorites.includes(activeSection+":"+item.name):true)&&item.name.toLowerCase().includes(query.toLowerCase())),[groups,activeCategory,activeSection,query,showFavorites,favorites]);
   const categories = ["All",...Object.keys(groups)];
   const toggleFavorite = (item:LibraryItem) => { const key=activeSection+":"+item.name; setFavorites(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]); };
   return <section className="page-content text-library-page">
-    <div className="text-library-heading"><div><div className="eyebrow">NEXUS CREATIVE ASSETS</div><h1>Text Library</h1><p>A dedicated home for fonts, text templates, captions, motion, effects and more.</p></div><div className="text-library-count"><b>{items.length}</b><span>{showFavorites?"saved items":"items in this view"}</span></div></div>
+    <div className="text-library-heading"><div><div className="eyebrow">NEXUS CREATIVE ASSETS</div><h1>Text Library</h1><p>Browse and save typography assets. Editing and applying assets happens in the editor, not on this page.</p></div><div className="text-library-count"><b>{items.length}</b><span>{showFavorites?"saved items":"items in this view"}</span></div></div>
     <div className="text-library-toolbar"><label className="text-library-search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search the text library…"/>{query&&<button onClick={()=>setQuery("")} aria-label="Clear search"><X size={15}/></button>}</label><button className={showFavorites?"text-library-filter active":"text-library-filter"} onClick={()=>setShowFavorites(v=>!v)}><Star size={16} fill={showFavorites?"currentColor":"none"}/> Favorites <span>{favorites.length}</span></button></div>
     <div className="text-library-layout">
       <aside className="text-library-sidebar" aria-label="Text library categories">{sections.map(section=>{const Icon=section.icon;return <button key={section.id} className={activeSection===section.id?"active":""} onClick={()=>{setActiveSection(section.id);setActiveCategory("All");setShowFavorites(false);}}><Icon size={17}/><span>{section.label}</span><ChevronRight size={14}/></button>})}</aside>
@@ -121,6 +136,6 @@ export default function TextLibraryPage() {
         {items.length===0&&<div className="text-library-empty"><Search size={26}/><b>No matching assets</b><span>Try another search or category.</span><button onClick={()=>{setQuery("");setActiveCategory("All");setShowFavorites(false);}}>Clear filters</button></div>}
       </div>
     </div>
-    {selected&&<div className="text-library-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="text-library-modal" role="dialog" aria-modal="true" aria-label={selected.name+" details"} onClick={e=>e.stopPropagation()}><button className="text-library-modal-close" onClick={()=>setSelected(null)} aria-label="Close details"><X size={18}/></button><div className="eyebrow">LIBRARY ITEM</div><h2>{selected.name}</h2><p>{selected.description}</p><div className="text-library-modal-preview" style={activeSection==="fonts"?{fontFamily:fontStackFor(selected.name)}:undefined}>{activeSection==="fonts"?"Aa Bb 0123":selected.name}</div><div className="text-library-modal-actions"><button className="text-library-secondary" onClick={()=>toggleFavorite(selected)}><Star size={15}/> {favorites.includes(activeSection+":"+selected.name)?"Saved":"Save favorite"}</button><button className="text-library-primary" onClick={()=>setSelected(null)}><Check size={15}/> Done</button></div><small className="text-library-modal-note">{activeSection==="fonts"?fontSourceFor(selected.name)+" · Font catalogue entry. Interactive text editing and live canvas preview belong in the editor.":"Library catalogue item. Application to a project will be connected to the editor in a later integration stage."}</small></section></div>}
+    {selected&&<div className="text-library-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="text-library-modal" role="dialog" aria-modal="true" aria-label={selected.name+" details"} onClick={e=>e.stopPropagation()}><button className="text-library-modal-close" onClick={()=>setSelected(null)} aria-label="Close details"><X size={18}/></button><div className="eyebrow">LIBRARY ITEM</div><h2>{selected.name}</h2><p>{selected.description}</p><div className="text-library-modal-preview" style={activeSection==="fonts"?{fontFamily:fontStackFor(selected.name)}:undefined}>{activeSection==="fonts"?"Aa Bb 0123":selected.name}</div><div className="text-library-modal-actions"><button className="text-library-secondary" onClick={()=>toggleFavorite(selected)}><Star size={15}/> {favorites.includes(activeSection+":"+selected.name)?"Saved":"Save favorite"}</button><button className="text-library-primary" onClick={()=>setSelected(null)}><Check size={15}/> Done</button></div><small className="text-library-modal-note">{activeSection==="fonts"?fontSourceFor(selected.name)+" · Font catalogue entry. Interactive text editing and live canvas preview belong in the editor.":"Catalogue reference only. Applying assets to a project is reserved for the editor integration stage; this page does not edit a canvas or project."}</small></section></div>}
   </section>;
 }
