@@ -139,12 +139,12 @@ const stickerGroups: Record<string,string[]> = {
   Sports: makeVariants(["Goal","Whistle","Trophy","Medal","Football","Basketball","Runner","Scoreboard","Champion","Match Day"],["Sticker","Badge","Bubble","Pop","Outline"]),
   Education: makeVariants(["Book","Lightbulb","Pencil","Graduation","Science","Math","Question","Idea","Checklist","Study Time"],["Sticker","Badge","Bubble","Pop","Outline"])
 };
-const presetNames = Object.values(presetGroups).flat();
-const captionNames = Object.values(captionGroups).flat();
-const animationNames = Object.values(animationGroups).flat();
-const effectNames = Object.values(effectGroups).flat();
-const backgroundNames = Object.values(backgroundGroups).flat();
-const aiFontNames = Object.values(aiFontGroups).flat();
+const catalogueTotal = [
+  ...Object.values(fontGroups), ...Object.values(templateGroups), ...Object.values(presetGroups),
+  ...Object.values(captionGroups), ...Object.values(animationGroups), ...Object.values(effectGroups),
+  ...Object.values(backgroundGroups), ...Object.values(aiFontGroups), ...Object.values(stickerGroups)
+].reduce((total, group) => total + group.length, 0);
+
 const sections = [
   { id:"fonts", label:"Fonts", icon:Type, description:"Type families for every visual style." },
   { id:"templates", label:"Templates", icon:Layers3, description:"Ready-made editable text compositions." },
@@ -216,7 +216,7 @@ export default function TextLibraryPage() {
   const categories = ["All",...Object.keys(groups)];
   const toggleFavorite = (item:LibraryItem) => { const key=activeSection+":"+item.name; setFavorites(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]); };
   return <section className="page-content text-library-page">
-    <div className="text-library-heading"><div><div className="eyebrow">NEXUS CREATIVE ASSETS</div><h1>Text Library</h1><p>Browse and save typography assets. Editing and applying assets happens in the editor, not on this page.</p></div><div className="text-library-count"><b>{items.length}</b><span>{showFavorites?"saved items":"items in this view"}</span></div></div>
+    <div className="text-library-heading"><div><div className="eyebrow">NEXUS CREATIVE ASSETS</div><h1>Text Library</h1><p>Browse and save typography assets. Editing and applying assets happens in the editor, not on this page.</p></div><div className="text-library-count"><b>{showFavorites?items.length:catalogueTotal}</b><span>{showFavorites?"saved items":"catalogue entries"}</span></div></div>
     <div className="text-library-toolbar"><label className="text-library-search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search the text library…"/>{query&&<button onClick={()=>setQuery("")} aria-label="Clear search"><X size={15}/></button>}</label><button className={showFavorites?"text-library-filter active":"text-library-filter"} onClick={()=>setShowFavorites(v=>!v)}><Star size={16} fill={showFavorites?"currentColor":"none"}/> Favorites <span>{favorites.length}</span></button></div>
     <div className="text-library-layout">
       <aside className="text-library-sidebar" aria-label="Text library categories">{sections.map(section=>{const Icon=section.icon;return <button key={section.id} className={activeSection===section.id?"active":""} onClick={()=>{setActiveSection(section.id);setActiveCategory("All");setShowFavorites(false);}}><Icon size={17}/><span>{section.label}</span><ChevronRight size={14}/></button>})}</aside>
