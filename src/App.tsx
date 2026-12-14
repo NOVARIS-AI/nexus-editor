@@ -129,7 +129,7 @@ import {
 import type { ClipKeyframe, ClipKeyframeProperty, MediaAsset, TimelineClip, TimelineImageLayer, TimelineTextLayer, TimelineTrack } from "./types";
 import { evaluateClipKeyframes, toggleClipPropertyKeyframe, upsertClipPropertyKeyframe, upsertGestureKeyframe } from "./editor/clip-keyframes";
 import { AudioAssetBrowser } from "./editor/AudioAssetBrowser";
-import GameStudio from "./editor/GameStudio";
+import TextLibraryPage from "./editor/TextLibraryPage";
 import { LiveCameraStudio } from "./editor/LiveCameraStudio";
 import { LiveFootageCleanupStudio } from "./editor/LiveFootageCleanupStudio";
 import { detectSubjectKeyframes } from "./editor/subject-tracking";
@@ -198,7 +198,7 @@ function buildAIAssetChecklist(scenes:Array<{title:string;visual:string;searchTe
     return needs;
   });
 }
-type Page = "home" | "for-you" | "profile" | "notifications" | "saved" | "moderation" | "appeals" | "editor" | "projects" | "templates" | "ai" | "settings" | "games";
+type Page = "home" | "for-you" | "profile" | "notifications" | "saved" | "moderation" | "appeals" | "editor" | "projects" | "templates" | "ai" | "settings" | "text-library";
 const uid = () => crypto.randomUUID();
 type EditorHistorySnapshot = { clips: TimelineClip[]; imageLayers: TimelineImageLayer[]; textLayers: TimelineTextLayer[]; tracks: TimelineTrack[] };
 import { readRecoverableDraft, writeRecoverableDraft, discardRecoverableDraft, readSavedProjectDrafts, saveProjectDraftToLibrary, removeSavedProjectDraft, type LocalDraft } from "./editor/project-recovery";
@@ -4372,12 +4372,12 @@ export default function App() {
   const nav = [
     { id: "home" as Page, label: "Home", icon: Home },
     { id: "editor" as Page, label: "Editor", icon: Clapperboard },
-    { id: "games" as Page, label: "Game Studio", icon: Gamepad2 },
+    { id: "text-library" as Page, label: "Text Library", icon: Type },
     { id: "for-you" as Page, label: "For You", icon: Compass },
     { id: "templates" as Page, label: "Templates", icon: Grid2X2 },
     { id: "profile" as Page, label: "My Profile", icon: UserCircle }
   ];
-  const pageTitle = nav.find(n => n.id === page)?.label || ({ editor: "Editor Studio", notifications: "Notifications", saved: "Saved videos", moderation: "Moderation Centre", appeals: "My Appeals", settings: "Settings", projects: "Projects", ai: "AI Studio", games: "Game Studio" } as Partial<Record<Page,string>>)[page] || "Home";
+  const pageTitle = nav.find(n => n.id === page)?.label || ({ editor: "Editor Studio", notifications: "Notifications", saved: "Saved videos", moderation: "Moderation Centre", appeals: "My Appeals", settings: "Settings", projects: "Projects", ai: "AI Studio", "text-library": "Text Library" } as Partial<Record<Page,string>>)[page] || "Home";
   const recent = ["My Vlog Edit", "Tech Review", "Birthday Bash"];
   const templates = CREATIVE_TEMPLATES;
   const effectItems = creativeLibraryTab === "Effects" ? NEXUS_EFFECT_CATALOG : creativeLibraryTab === "Overlays" ? NEXUS_OVERLAY_CATALOG : NEXUS_TRANSITION_CATALOG;
@@ -4967,7 +4967,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
 
       {page === "projects" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">YOUR CREATIONS</div><h1>My projects</h1><p>Saved work and recoverable drafts stay here until you open them.</p></div><button className="gradient-button" onClick={startNewProject}><Plus size={16}/> New project</button></div>{recoveryDraft && <div className="nexus-recovery-card"><div><span className="eyebrow">RECOVERABLE DRAFT</span><h2>{recoveryDraft.projectName || "Untitled Project"}</h2><p>Last edited {new Date(recoveryDraft.savedAt).toLocaleString()} · Not opened automatically</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft()}>Open draft</button><button className="outline-button" onClick={discardRecoveryDraft}>Discard</button></div></div>}{savedProjectDrafts.map(draft => <div className="nexus-recovery-card" key={draft.savedAt + draft.projectName}><div><span className="eyebrow">SAVED PROJECT</span><h2>{draft.projectName}</h2><p>Saved {new Date(draft.savedAt).toLocaleString()} · Manual open only</p></div><div className="nexus-recovery-actions"><button className="gradient-button" onClick={() => void restoreRecoveredDraft(draft)}>Open project</button><button className="outline-button" onClick={() => discardSavedProjectDraft(draft)}>Delete</button></div></div>)}<div className="project-filter"><button className="filter-active">All projects</button><button>Videos</button><button>Drafts</button><span>{recent.length} projects</span></div><div className="project-grid">{recent.filter(n => n.toLowerCase().includes(search.toLowerCase())).map((name, i) => <button className="project-tile" key={name} onClick={() => { projectInput.current?.click(); }}><div className={"recent-art art-" + i}><span>PROJECT / 0{i + 1}</span></div><div><b>{name}</b><small>Local project · {i === 0 ? "Today" : i === 1 ? "Yesterday" : "2 days ago"}</small></div></button>)}</div></section>}
 
-      {page === "games" && <GameStudio />}
+      {page === "text-library" && <TextLibraryPage />}
 
       {page === "templates" && <section className="page-content"><div className="page-title-row"><div><div className="eyebrow">A LITTLE CREATIVE INSPIRATION</div><h1>Explore templates</h1><p>Choose a starting point for your next story.</p></div></div><div className="category-tabs">{["All", "Lifestyle", "Gaming", "Business", "Product", "Education", "Creator", "Events", "Sports"].map(c => <button key={c} className={templateCategory === c ? "tab-active" : ""} onClick={() => setTemplateCategory(c)}>{c}</button>)}</div><div className="template-grid">{filteredTemplates.map(t => <button className="template-card" key={t.name} onClick={() => setSelectedTemplate(t)}><div className={"template-art " + t.color} style={{background:t.gradient}}><span className="template-play"><Play size={18} fill="currentColor"/></span><small>{t.length}</small></div><div><b>{t.name}</b><small>{t.type} · {t.ratio} · {t.filter}</small></div></button>)}</div></section>}
 
@@ -4996,7 +4996,7 @@ if(item.id==="mask"||item.id==="stabilize"||item.id==="freeze"||item.id==="fade"
         </div>
       </section></div>}
       {publishFlowOpen && <Suspense fallback={<div className="nexus-ai-inline">Opening publish workspace…</div>}><PublishFlow projectName={projectName} onClose={()=>setPublishFlowOpen(false)} onRenderVideo={async()=>{const blob=await startVideoExport({returnBlob:true});if(!blob)return null;const extension=blob.type.toLowerCase().includes("mp4")?"mp4":"webm";return new File([blob],makeExportFilename(projectName,extension),{type:blob.type||(extension==="mp4"?"video/mp4":"video/webm")});}} /></Suspense>}
-      {<nav className="nexus-mobile-nav" aria-label="Main navigation">{[{id:"home",label:"Home",icon:Home},{id:"editor",label:"Editor",icon:Clapperboard},{id:"games",label:"Games",icon:Gamepad2},{id:"for-you",label:"For You",icon:Compass},{id:"templates",label:"Templates",icon:Grid2X2},{id:"profile",label:"My Profile",icon:UserCircle}].map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>requestPageChange(item.id as Page)}><Icon size={19}/><span>{item.label}</span></button>;})}</nav>}
+      {<nav className="nexus-mobile-nav" aria-label="Main navigation">{[{id:"home",label:"Home",icon:Home},{id:"editor",label:"Editor",icon:Clapperboard},{id:"text-library",label:"Text Library",icon:Type},{id:"for-you",label:"For You",icon:Compass},{id:"templates",label:"Templates",icon:Grid2X2},{id:"profile",label:"My Profile",icon:UserCircle}].map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>requestPageChange(item.id as Page)}><Icon size={19}/><span>{item.label}</span></button>;})}</nav>}
       <footer className="app-footer"><span>© VELTRONIX NEXUS</span><span>CREATE · EDIT · INSPIRE</span></footer>
     </main>
   </div>;
