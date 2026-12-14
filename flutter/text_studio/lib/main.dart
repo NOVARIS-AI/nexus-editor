@@ -151,10 +151,10 @@ UNFORGETTABLE'),
     final delta = details.focalPoint - _gestureStart;
     setState(() {
       layer.position = Offset(
-        (_layerStart.dx + delta.dx / size.width).clamp(0.04, 0.96),
-        (_layerStart.dy + delta.dy / size.height).clamp(0.08, 0.92),
+        (_layerStart.dx + delta.dx / size.width).clamp(0.04, 0.96).toDouble(),
+        (_layerStart.dy + delta.dy / size.height).clamp(0.08, 0.92).toDouble(),
       );
-      layer.scale = (_scaleStart * details.scale).clamp(0.35, 3.5);
+      layer.scale = (_scaleStart * details.scale).clamp(0.35, 3.5).toDouble();
       layer.rotation = _rotationStart + details.rotation;
     });
   }
@@ -497,7 +497,7 @@ UNFORGETTABLE'),
                             child: Slider(
                               min: 16,
                               max: 72,
-                              value: selected.fontSize.clamp(16, 72),
+                              value: selected.fontSize.clamp(16, 72).toDouble(),
                               onChanged: (value) => setState(() => selected.fontSize = value),
                             ),
                           ),
@@ -512,7 +512,7 @@ UNFORGETTABLE'),
                             child: Slider(
                               min: -math.pi,
                               max: math.pi,
-                              value: selected.rotation.clamp(-math.pi, math.pi),
+                              value: selected.rotation.clamp(-math.pi, math.pi).toDouble(),
                               onChanged: (value) => setState(() => selected.rotation = value),
                             ),
                           ),
