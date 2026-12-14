@@ -12,7 +12,7 @@ export type TextMotionDefinition = {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 const ease = (name: string) => /elastic|bounce/i.test(name) ? "cubic-bezier(.2,1.6,.35,1)" : /fast|impact/i.test(name) ? "cubic-bezier(.16,1,.3,1)" : /smooth|soft/i.test(name) ? "cubic-bezier(.22,.61,.36,1)" : "cubic-bezier(.4,0,.2,1)";
 
-function framesFor(name: string, phase: TextMotionPhase) {
+function framesFor(name: string, phase: TextMotionPhase): TextMotionDefinition["keyframes"] {
   const n = name.toLowerCase();
   if (phase === "loop") {
     if (/pulse|heartbeat|pop/i.test(n)) return [{offset:0,opacity:1,transform:"scale(1)"},{offset:.5,opacity:.92,transform:"scale(1.07)"},{offset:1,opacity:1,transform:"scale(1)"}];
