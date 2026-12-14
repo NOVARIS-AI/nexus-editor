@@ -66,8 +66,7 @@ class TextStudioScreen extends StatefulWidget {
 
 class _TextStudioScreenState extends State<TextStudioScreen> {
   final List<TextLayer> _layers = [
-    TextLayer(id: 'headline', text: 'MAKE IT
-UNFORGETTABLE'),
+    TextLayer(id: 'headline', text: 'MAKE IT\nUNFORGETTABLE'),
   ];
   final TextEditingController _textController = TextEditingController();
   String _selectedId = 'headline';
