@@ -1577,7 +1577,7 @@ export default function App() {
     setStagedImportFiles([]);
     void runMediaImportQueue(selectedFiles, mediaImportTarget);
   }
-  async function runMediaImportQueue(files: File[], target: "timeline" | "overlay", retryOnly = false) {
+  async function runMediaImportQueue(files: File[], target: "timeline" | "overlay") {
     if (!files.length || mediaImportQueueBusy) return;
     mediaImportCancelRef.current = false;
     setMediaImportQueueBusy(true);
@@ -1613,7 +1613,7 @@ export default function App() {
   }
   function retryFailedMediaImports() {
     const failed = mediaImportQueue.filter(item => item.status === "failed" || item.status === "cancelled").map(item => item.file);
-    if (failed.length) void runMediaImportQueue(failed, mediaImportTarget, true);
+    if (failed.length) void runMediaImportQueue(failed, mediaImportTarget);
   }
   async function importMedia(files: FileList | File[] | null, targetOverride?: "timeline" | "overlay") {
     if (!files) return;
