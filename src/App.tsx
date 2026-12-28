@@ -546,6 +546,10 @@ export default function App() {
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const [mediaImportTarget, setMediaImportTarget] = useState<"timeline" | "overlay">("timeline");
   const [stagedImportFiles, setStagedImportFiles] = useState<File[]>([]);
+  const [mediaImportQueue, setMediaImportQueue] = useState<Array<{id:string;file:File;status:"queued"|"importing"|"done"|"failed"|"cancelled";error?:string}>>([]);
+  const [mediaImportQueueBusy, setMediaImportQueueBusy] = useState(false);
+  const [mediaImportQueueFinished, setMediaImportQueueFinished] = useState(false);
+  const mediaImportCancelRef = useRef(false);
   const [mediaLibraryQuery, setMediaLibraryQuery] = useState("");
   const [mediaLibraryFilter, setMediaLibraryFilter] = useState<"all" | "video" | "image" | "audio" | "favourites">("all");
   const [mediaLibrarySelection, setMediaLibrarySelection] = useState<string[]>([]);
@@ -1568,12 +1572,51 @@ export default function App() {
     setStatus(supported.length + " media file(s) ready for review before import.");
   }
   function confirmStagedMediaImport() {
-    if (!stagedImportFiles.length) return;
+    if (!stagedImportFiles.length || mediaImportQueueBusy) return;
     const selectedFiles = [...stagedImportFiles];
     setStagedImportFiles([]);
-    importMedia(selectedFiles);
+    void runMediaImportQueue(selectedFiles, mediaImportTarget);
   }
-  async function importMedia(files: FileList | File[] | null) {
+  async function runMediaImportQueue(files: File[], target: "timeline" | "overlay", retryOnly = false) {
+    if (!files.length || mediaImportQueueBusy) return;
+    mediaImportCancelRef.current = false;
+    setMediaImportQueueBusy(true);
+    setMediaImportQueueFinished(false);
+    const initial = files.map((file,index) => ({ id: [file.name,file.size,file.lastModified,index].join("-"), file, status: "queued" as const }));
+    if (!retryOnly) setMediaImportQueue(initial);
+    else setMediaImportQueue(old => old.map(item => item.status === "failed" ? { ...item, status: "queued", error: undefined } : item));
+    const failures: string[] = [];
+    for (let index = 0; index < files.length; index++) {
+      if (mediaImportCancelRef.current) {
+        setMediaImportQueue(old => old.map(item => item.status === "queued" ? { ...item, status: "cancelled" } : item));
+        break;
+      }
+      const file = files[index];
+      const id = [file.name,file.size,file.lastModified,index].join("-");
+      setMediaImportQueue(old => old.map(item => item.id === id ? { ...item, status: "importing", error: undefined } : item));
+      try {
+        await importMedia([file], target);
+        setMediaImportQueue(old => old.map(item => item.id === id ? { ...item, status: "done", error: undefined } : item));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Import failed unexpectedly.";
+        failures.push(file.name);
+        setMediaImportQueue(old => old.map(item => item.id === id ? { ...item, status: "failed", error: message } : item));
+      }
+    }
+    setMediaImportQueueBusy(false);
+    setMediaImportQueueFinished(true);
+    const doneCount = files.length - failures.length - (mediaImportCancelRef.current ? 1 : 0);
+    setStatus(mediaImportCancelRef.current ? "Import queue paused. Completed files are kept; queued files can be retried." : failures.length ? "Imported " + doneCount + " file(s). " + failures.length + " failed and can be retried." : "All " + files.length + " media file(s) imported successfully.");
+  }
+  function cancelMediaImportQueue() {
+    mediaImportCancelRef.current = true;
+    setMediaImportQueue(old => old.map(item => item.status === "queued" ? { ...item, status: "cancelled" } : item));
+  }
+  function retryFailedMediaImports() {
+    const failed = mediaImportQueue.filter(item => item.status === "failed" || item.status === "cancelled").map(item => item.file);
+    if (failed.length) void runMediaImportQueue(failed, mediaImportTarget, true);
+  }
+  async function importMedia(files: FileList | File[] | null, targetOverride?: "timeline" | "overlay") {
     if (!files) return;
     const remaining = [...pendingProjectAssets];
     const picked = Array.from(files).filter(file => file.type.startsWith("video/") || file.type.startsWith("audio/") || file.type.startsWith("image/") || ["mp4","m4v","mov","webm","mkv","mp3","m4a","wav","ogg","aac","jpg","jpeg","png","webp","gif","bmp","heic","heif"].includes(file.name.split(".").pop()?.toLowerCase() || ""));
@@ -1601,7 +1644,7 @@ export default function App() {
       setDraftSaveStatus("Media imported for this session · device storage could not save a backup");
     });
     setAssets(old => [...old.filter(existing => !added.some(item => item.id === existing.id)), ...added]);
-    const overlayMode = mediaImportTarget === "overlay";
+    const overlayMode = (targetOverride || mediaImportTarget) === "overlay";
     const freshAssets = added.filter(item => !pendingProjectAssets.some(saved => saved.id === item.id));
     const overlayImageLayers: TimelineImageLayer[] = overlayMode
       ? freshAssets.filter(item => item.kind === "image").map(item => ({
