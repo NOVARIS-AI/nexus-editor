@@ -1583,8 +1583,7 @@ export default function App() {
     setMediaImportQueueBusy(true);
     setMediaImportQueueFinished(false);
     const initial = files.map((file,index) => ({ id: [file.name,file.size,file.lastModified,index].join("-"), file, status: "queued" as const }));
-    if (!retryOnly) setMediaImportQueue(initial);
-    else setMediaImportQueue(old => old.map(item => item.status === "failed" ? { ...item, status: "queued", error: undefined } : item));
+    setMediaImportQueue(initial);
     const failures: string[] = [];
     for (let index = 0; index < files.length; index++) {
       if (mediaImportCancelRef.current) {
@@ -4617,6 +4616,15 @@ export default function App() {
             </div>
             <div className="media-import-review-footnote"><CheckCircle2 size={15}/><span>Nothing has been imported yet. Your selected files are ready to add to this project.</span></div>
             <footer className="media-import-review-actions"><button className="media-import-review-cancel" onClick={()=>setStagedImportFiles([])}>Cancel</button><button className="media-import-review-confirm" disabled={!stagedImportFiles.length} onClick={confirmStagedMediaImport}><Plus size={17}/> Add {stagedImportFiles.length} {stagedImportFiles.length===1?"file":"files"} to project</button></footer>
+          </section>
+        </div>}
+        {mediaImportQueue.length > 0 && <div className="media-import-queue-backdrop">
+          <section className="media-import-queue-panel" role="dialog" aria-modal="false" aria-label="Media import queue">
+            <header><div><span>MEDIA IMPORT QUEUE</span><b>{mediaImportQueueBusy ? "Importing your media…" : mediaImportQueueFinished ? "Import session finished" : "Import queue"}</b></div>{!mediaImportQueueBusy && <button onClick={()=>{setMediaImportQueue([]);setMediaImportQueueFinished(false);}} aria-label="Close import queue"><X size={18}/></button>}</header>
+            <div className="media-import-queue-summary"><b>{mediaImportQueue.filter(item=>item.status==="done").length}</b> completed <i/> <b>{mediaImportQueue.filter(item=>item.status==="importing").length}</b> active <i/> <b>{mediaImportQueue.filter(item=>item.status==="failed").length}</b> failed</div>
+            <div className="media-import-queue-progress"><i style={{width:(mediaImportQueue.length ? mediaImportQueue.filter(item=>item.status==="done"||item.status==="failed"||item.status==="cancelled").length/mediaImportQueue.length*100 : 0)+"%"}}/></div>
+            <div className="media-import-queue-list">{mediaImportQueue.map(item=><div className={"media-import-queue-item is-"+item.status} key={item.id}><span className="media-import-queue-file"><b>{item.file.name}</b>{item.error && <small>{item.error}</small>}</span><span className="media-import-queue-state">{item.status==="done"?"Added":item.status==="importing"?"Importing…":item.status==="failed"?"Failed":item.status==="cancelled"?"Paused":"Waiting"}</span></div>)}</div>
+            <footer>{mediaImportQueueBusy ? <button className="media-import-queue-secondary" onClick={cancelMediaImportQueue}>Cancel remaining files</button> : <><span>{mediaImportQueue.some(item=>item.status==="failed"||item.status==="cancelled") ? "Completed files are kept. Failed or paused files can be retried." : "Your imported files are available in the Media Library."}</span>{mediaImportQueue.some(item=>item.status==="failed"||item.status==="cancelled") && <button className="media-import-queue-primary" onClick={retryFailedMediaImports}>Retry remaining</button>}</>}</footer>
           </section>
         </div>}
         {showAttachmentPicker && <div className="attachment-backdrop" onClick={()=>{setShowAttachmentPicker(false);setMediaImportTarget("timeline");}}>
